@@ -1,0 +1,307 @@
+"""Sculpted headlamp inner shroud, slim swept outer vertical pillar, and true opening cutter."""
+
+from __future__ import annotations
+
+import build123d as bd
+from cad.build123d import memo
+
+
+def outer_fascia_pre_trim_right() -> bd.Solid:
+    """Pre-trim outer fascia thin lower sill (X>=380, Z<=-45) and outer tail (X>=632) before fusing solid surround."""
+    lower_trim = bd.Box(
+        280.0, 220.0, 52.0, align=(bd.Align.MIN, bd.Align.CENTER, bd.Align.MAX)
+    ).translate((380.0, 0.0, -45.0))
+    outer_end = bd.Box(
+        28.0, 220.0, 175.0, align=(bd.Align.MIN, bd.Align.CENTER, bd.Align.CENTER)
+    ).translate((632.0, 0.0, 7.5))
+    return (lower_trim + outer_end).solids()[0]
+
+
+def lamp_opening_cutter_right() -> bd.Solid:
+    """Create the smooth 2-part G1-tangent XZ headlamp opening cutter (X=382..643.5) so upper and lower rims fillet independently."""
+    upper_pts = [
+        (643.5, 10.0),
+        (643.5, 20.0),
+        (642.8, 48.0),
+        (641.0, 68.5),
+        (636.0, 76.2),
+        (628.0, 77.9),
+        (585.0, 75.9),
+        (525.0, 73.6),
+        (468.0, 70.9),
+        (442.0, 68.8),
+        (425.0, 63.5),
+        (413.0, 55.0),
+        (404.0, 42.5),
+        (396.0, 24.0),
+        (388.0, 0.0),
+        (383.5, -20.0),
+    ]
+    lower_pts = [
+        (383.5, -20.0),
+        (382.2, -35.0),
+        (385.0, -46.0),
+        (395.0, -55.5),
+        (414.0, -58.4),
+        (455.0, -58.2),
+        (520.0, -56.6),
+        (580.0, -54.1),
+        (626.0, -51.6),
+        (638.0, -50.6),
+        (643.5, -43.0),
+        (643.5, -12.0),
+        (643.5, 10.0),
+    ]
+    pln = bd.Plane.XZ.offset(-110.0)
+    with bd.BuildSketch(pln) as sk:
+        with bd.BuildLine():
+            bd.Spline(*upper_pts, tangents=((0.0, 1.0), (-0.15, -0.99)))
+            bd.Spline(*lower_pts, tangents=((-0.15, -0.99), (0.0, 1.0)))
+        bd.make_face()
+    return bd.extrude(sk.sketch, amount=220.0).solids()[0]
+
+
+@memo
+def build_inner_pillar_shroud_half(side: float = 1.0) -> bd.Solid:
+    """Loft the solid inner headlamp bezel cheek extending past the opening cutter for a single unbroken carved wall."""
+    # Stations: (z, xg, xl, yf_g, yf_l, yr)
+    # Keeps a clean constant inboard join plane at xg=356.0 (matching build_grille_cheek_close_half)
+    # with no V-groove fillet at xg so the front surface is G1-continuous across X=356.
+    stations = [
+        (-66.0, 356.0, 406.0, -38.90, -34.95, -4.0),
+        (-60.0, 356.0, 406.0, -40.75, -36.85, -3.5),
+        (-55.2, 356.0, 406.0, -42.20, -38.24, -3.0),
+        (-51.0, 356.0, 406.0, -43.35, -39.40, -3.5),
+        (-45.5, 356.0, 404.0, -44.65, -40.95, -4.5),
+        (-38.0, 356.0, 400.0, -45.50, -42.50, -5.0),
+        (-26.0, 356.0, 400.0, -44.5, -41.5,  2.0),
+        (-12.0, 356.0, 403.0, -40.0, -36.5, 10.0),
+        (2.0,   356.0, 407.0, -33.5, -29.5, 12.0),
+        (16.0,  356.0, 412.0, -25.5, -21.0, 12.5),
+        (28.0,  356.0, 418.0, -20.5, -14.8, 13.0),
+        (38.0,  356.0, 424.0, -17.8,  -9.8, 13.8),
+        (48.0,  356.0, 432.0, -14.2,  -5.5, 15.5),
+        (58.0,  356.0, 442.0,  -9.8,   0.5, 18.0),
+        (70.0,  356.0, 455.0,  -4.8,   8.5, 22.0),
+        (77.0,  356.0, 465.0,  -1.2,  14.5, 24.0),
+    ]
+    secs = []
+    for z, xg, xl, yfg, yfl, yr in stations:
+        xg_s, xl_s = xg * side, xl * side
+        pln = bd.Plane.XY.offset(z)
+        pts = [(xg_s, yr), (xg_s, yfg), (xl_s, yfl), (xl_s, yr)]
+        if side < 0:
+            pts.reverse()
+        with bd.BuildSketch(pln) as sk:
+            with bd.BuildLine():
+                bd.Polyline(*pts, close=True)
+            bd.make_face()
+        secs.append(sk.sketch.faces()[0])
+
+    for ruled in (False, True):
+        try:
+            shroud = bd.loft(secs, ruled=ruled).solids()
+            if len(shroud) == 1 and shroud[0].is_valid:
+                return shroud[0]
+        except Exception:
+            continue
+    raise RuntimeError("Failed to loft inner pillar shroud")
+
+
+@memo
+def build_grille_cheek_close_half(side: float = 1.0) -> bd.Solid:
+    """Close the lower-outer grille corner and bridge the grille-cheek wall with a G2-smooth ruled=False loft matching shroud slope at X=356."""
+    if side < 0:
+        return bd.mirror(build_grille_cheek_close_half(1.0), bd.Plane.YZ)
+    # Stations: (z, xi, y_356, slope_dydx, yr)
+    # Front face runs from (xi, y_356 - slope*(356-xi)) to (356.0, y_356), matching
+    # build_inner_pillar_shroud_half and build_lower_lamp_sill_half with G1 continuity
+    # at X=356.0, then steps back internally to (359.0, y_356 + 2.5) for a clean overlap
+    # with zero coplanar front-face overlap.
+    # Stays strictly outboard of M6 stud bores (cut_stud_u at X=337.2, cut_stud_l at X=326.5) above Z=-31.
+    stations = [
+        (-71.90, 334.5, -37.38, 0.068,  4.5),
+        (-66.00, 335.0, -39.08, 0.070,  4.5),
+        (-60.00, 335.3, -40.82, 0.072,  4.6),
+        (-55.20, 335.8, -42.20, 0.079,  4.9),
+        (-51.00, 336.2, -43.35, 0.078,  5.4),
+        (-45.50, 336.9, -44.65, 0.076,  6.4),
+        (-38.00, 338.0, -45.50, 0.068,  9.2),
+        (-26.00, 341.8, -44.50, 0.068, 14.5),
+        (-12.00, 343.6, -40.00, 0.074, 18.8),
+        (2.00,   344.2, -33.50, 0.078, 19.5),
+        (16.00,  344.6, -25.50, 0.080, 19.5),
+        (28.00,  344.9, -20.50, 0.092, 19.5),
+        (38.00,  345.0, -17.80, 0.114, 19.5),
+    ]
+    secs = []
+    for z, xi, y356, slope, yr in stations:
+        xo_join = 356.0
+        xo_tuck = 359.5
+        xo_back = 360.5
+        y_fi = y356 - slope * (xo_join - xi) - 0.01
+        y_join = y356 - 0.01
+        y_tuck = y356 + slope * (xo_tuck - xo_join) + 0.15
+        pts = [
+            (xi, yr),
+            (xi, y_fi),
+            (xo_join, y_join),
+            (xo_tuck, y_tuck),
+            (xo_back, yr),
+        ]
+        with bd.BuildSketch(bd.Plane.XY.offset(z)) as sk:
+            with bd.BuildLine():
+                bd.Polyline(*pts, close=True)
+            bd.make_face()
+            bd.fillet(min(sk.vertices(), key=lambda v: (v.X - xi) ** 2 + (v.Y - y_fi) ** 2), radius=6.5)
+            bd.fillet(min(sk.vertices(), key=lambda v: (v.X - xi) ** 2 + (v.Y - yr) ** 2), radius=3.5)
+        secs.append(sk.sketch.faces()[0])
+
+    solids = bd.loft(secs, ruled=False).solids()
+    assert len(solids) == 1 and solids[0].is_valid, "Failed to loft grille cheek close"
+    solid = solids[0]
+    bot_front = [
+        e for e in solid.edges()
+        if abs(e.center().Z - (-71.90)) < 0.25 and e.center().Y < -30.0
+    ]
+    if bot_front:
+        for r in (3.0, 2.5, 2.0):
+            try:
+                f = solid.fillet(r, bot_front)
+                if f.is_valid and len(f.solids()) == 1:
+                    solid = f.solids()[0]
+                    break
+            except Exception:
+                continue
+    return solid
+
+
+@memo
+def build_lower_lamp_sill_half(side: float = 1.0) -> bd.Solid:
+    """Loft the thick, rounded scan-matched headlamp lower sill beam (X=356.0..650)."""
+    # Stations: (x, y_ft, y_fb, y_rear, z_bot, z_top, r_fb)
+    stations = [
+        (356.0, -43.10, -37.38, -3.0, -71.90, -50.0, 3.0),
+        (368.0, -42.15, -36.55, -1.0, -72.05, -50.0, 3.0),
+        (388.0, -39.67, -35.15,  0.5, -72.25, -55.2, 3.0),
+        (404.0, -38.40, -34.00,  1.5, -72.45, -55.2, 3.0),
+        (418.0, -36.6, -33.0,  2.0, -72.30, -55.2, 3.0),
+        (435.0, -34.8, -32.0,  2.6, -71.80, -55.1, 3.0),
+        (460.0, -31.8, -29.6,  3.6, -71.10, -54.8, 3.0),
+        (490.0, -28.3, -26.3,  6.0, -70.30, -54.2, 3.0),
+        (520.0, -24.5, -22.7,  9.5, -69.30, -53.3, 3.0),
+        (550.0, -20.5, -18.8, 12.5, -67.80, -52.1, 3.0),
+        (580.0, -15.8, -14.3, 21.0, -66.00, -50.8, 3.0),
+        (600.0, -12.3, -11.0, 25.0, -64.90, -49.8, 2.8),
+        (612.0, -10.1,  -8.9, 26.5, -63.80, -49.2, 2.5),
+        (620.0,  -8.4,  -7.4, 26.7, -59.30, -48.7, 2.2),
+        (625.0,  -7.3,  -6.4, 28.0, -60.20, -48.4, 2.3),
+        (632.0,  -6.0,  -5.0, 30.2, -63.80, -48.0, 2.6),
+        (638.0,  -3.5,  -2.5, 30.2, -63.80, -47.6, 2.6),
+        (642.5,   6.0,   6.5, 30.3, -61.50, -47.4, 2.4),
+        (646.5,  18.5,  18.8, 30.8, -57.80, -47.2, 2.2),
+        (650.0,  22.5,  22.8, 33.0, -55.50, -46.5, 2.0),
+    ]
+    secs = []
+    for x, yft, yfb, yr, zb, zt, r_fb in stations:
+        pln = bd.Plane.YZ.offset(x * side)
+        pts = [(yfb, zb), (yr, zb), (yr, zt), (yft, zt)]
+        with bd.BuildSketch(pln) as sk:
+            with bd.BuildLine():
+                bd.Polyline(*pts, close=True)
+            bd.make_face()
+            v_fb = min(sk.vertices(), key=lambda v: (v.X - yfb) ** 2 + (v.Y - zb) ** 2)
+            bd.fillet(v_fb, radius=r_fb)
+            v_rb = min(sk.vertices(), key=lambda v: (v.X - yr) ** 2 + (v.Y - zb) ** 2)
+            bd.fillet(v_rb, radius=1.8)
+        secs.append(sk.sketch.faces()[0])
+
+    for ruled in (False, True):
+        try:
+            solids = bd.loft(secs, ruled=ruled).solids()
+            if len(solids) == 1 and solids[0].is_valid:
+                return solids[0]
+        except Exception:
+            continue
+    raise RuntimeError("Failed to loft lower lamp sill")
+
+
+@memo
+def build_upper_lamp_rail_half(side: float = 1.0) -> bd.Solid:
+    """Loft the solid upper headlamp rail backing and seamless outer top corner wrap (X=385..649.2)."""
+    # Stations: (x, y_tf, y_bf, y_rear, z_bot, z_top, r_tf, r_bf)
+    stations = [
+        (385.0,  2.54, -14.25, 22.0, 38.0, 84.13, 2.40, 2.00),
+        (400.0,  4.52,  -8.70, 26.0, 48.0, 84.30, 2.40, 2.00),
+        (415.0,  6.55,  -3.09, 28.5, 58.0, 84.48, 2.40, 2.00),
+        (435.0,  9.35,   1.99, 33.0, 64.5, 84.73, 2.40, 2.00),
+        (460.0, 13.00,   6.43, 38.0, 67.0, 85.06, 2.40, 2.00),
+        (495.0, 18.36,  12.34, 43.2, 69.0, 85.55, 2.40, 2.00),
+        (530.0, 24.00,  18.33, 48.0, 70.5, 86.07, 2.40, 2.00),
+        (565.0, 29.88,  24.48, 53.0, 71.8, 86.64, 2.40, 2.00),
+        (595.0, 35.09,  29.98, 59.0, 73.1, 87.15, 2.40, 2.00),
+        (618.0, 39.19,  34.33, 64.2, 74.2, 87.55, 2.40, 2.00),
+        (631.5, 41.43,  36.70, 67.3, 74.8, 87.80, 3.00, 2.00),
+        (634.0, 41.80,  37.50, 68.8, 74.6, 87.80, 4.00, 2.20),
+        (637.5, 45.50,  42.20, 71.0, 73.8, 87.55, 3.80, 2.40),
+        (641.5, 51.50,  49.00, 72.8, 72.2, 86.20, 3.40, 2.40),
+        (645.0, 57.50,  55.80, 73.0, 69.0, 82.80, 2.80, 2.40),
+        (647.5, 60.40,  59.40, 72.6, 63.5, 77.20, 2.40, 2.20),
+        (649.2, 61.20,  60.40, 72.2, 58.0, 70.50, 2.20, 2.00),
+    ]
+    secs = []
+    for x, ytf, ybf, yr, zb, zt, r_tf, r_bf in stations:
+        pln = bd.Plane.YZ.offset(x * side)
+        pts = [(ybf, zb), (yr, zb), (yr, zt), (ytf, zt)]
+        with bd.BuildSketch(pln) as sk:
+            with bd.BuildLine():
+                bd.Polyline(*pts, close=True)
+            bd.make_face()
+            v_tf = min(sk.vertices(), key=lambda v: (v.X - ytf) ** 2 + (v.Y - zt) ** 2)
+            bd.fillet(v_tf, radius=r_tf)
+            v_bf = min(sk.vertices(), key=lambda v: (v.X - ybf) ** 2 + (v.Y - zb) ** 2)
+            bd.fillet(v_bf, radius=r_bf)
+            v_rt = min(sk.vertices(), key=lambda v: (v.X - yr) ** 2 + (v.Y - zt) ** 2)
+            bd.fillet(v_rt, radius=1.8)
+            v_rb = min(sk.vertices(), key=lambda v: (v.X - yr) ** 2 + (v.Y - zb) ** 2)
+            bd.fillet(v_rb, radius=2.0)
+        secs.append(sk.sketch.faces()[0])
+
+    for ruled in (False, True):
+        try:
+            solids = bd.loft(secs, ruled=ruled).solids()
+            if len(solids) == 1 and solids[0].is_valid:
+                return solids[0]
+        except Exception:
+            continue
+    raise RuntimeError("Failed to loft upper lamp rail")
+
+
+@memo
+def build_outer_lamp_pillar_half(side: float = 1.0) -> bd.Solid:
+    """Loft the continuous wraparound outer vertical headlamp pillar (side=+1 right, -1 left)."""
+    stations = [
+        ((646.2, 66.4, 68.0), (0.12, -0.22, -0.97), 12.2, 6.8, 2.4),
+        ((647.5, 62.8, 55.0), (0.07, -0.34, -0.94), 12.5, 7.0, 2.4),
+        ((649.4, 54.1, 30.0), (0.04, -0.34, -0.94), 12.4, 6.9, 2.4),
+        ((650.2, 43.5, 0.0), (0.01, -0.34, -0.94), 12.3, 6.9, 2.4),
+        ((650.3, 34.8, -25.0), (0.00, -0.34, -0.94), 12.4, 7.0, 2.4),
+        ((650.6, 29.5, -40.0), (0.00, -0.32, -0.95), 12.4, 6.8, 2.4),
+        ((650.6, 27.4, -48.0), (-0.15, -0.25, -0.95), 12.0, 6.8, 2.4),
+        ((648.0, 25.5, -53.0), (-0.70, -0.40, -0.58), 14.5, 8.2, 2.5),
+        ((640.0, 21.0, -56.0), (-0.96, -0.28, -0.05), 18.0, 9.5, 2.6),
+    ]
+    ref_y = bd.Vector(0.0, 1.0, 0.0)
+    secs = []
+    for orig, tang, wy, tx, rad in stations:
+        t_vec = bd.Vector(tang[0] * side, tang[1], tang[2]).normalized()
+        u_vec = (ref_y - t_vec * ref_y.dot(t_vec)).normalized()
+        pln = bd.Plane(origin=bd.Vector(orig[0] * side, orig[1], orig[2]), x_dir=u_vec, z_dir=t_vec)
+        with bd.BuildSketch(pln) as sk:
+            bd.RectangleRounded(wy, tx, radius=rad)
+        secs.append(sk.sketch.faces()[0])
+
+    pillar = bd.loft(secs, ruled=True)
+    solids = pillar.solids()
+    assert len(solids) == 1 and solids[0].is_valid, f"Invalid outer pillar: {len(solids)}"
+    return solids[0]
