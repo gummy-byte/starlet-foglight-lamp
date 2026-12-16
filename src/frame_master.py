@@ -23,6 +23,11 @@ from lib.mounting import (
     build_lower_brackets_half,
     build_top_tabs_half,
 )
+from lib.rear import (
+    build_rear_cheek_hollow_cutter_half,
+    build_rear_shelf_blend_half,
+    build_rear_support_ribs_half,
+)
 
 WALL_THICKNESS = model.param("wall_thickness", 5.0, min=1.8, max=5.0, unit="mm")
 TOP_RAIL_DEPTH = model.param("top_rail_depth", 26.0, min=20.0, max=40.0, unit="mm")
@@ -412,6 +417,21 @@ def starlet_frame_master():
     cheek_l = build_grille_cheek_close_half(-1.0)
     for feat in [cheek_r, cheek_l] + sym_feats_r + sym_feats_l + build_center_asymmetric_tabs(TAB_THICKNESS):
         full = full + feat
+
+    # Smooth rear upper-shelf to grille-wall transition across full center & outer grille (R=3.5..4.0 mm fillets + flush M6 strip).
+    shelf_fills_r, shelf_cuts_r = build_rear_shelf_blend_half(1.0)
+    shelf_fills_l, shelf_cuts_l = build_rear_shelf_blend_half(-1.0)
+    for f in shelf_fills_r + shelf_fills_l:
+        full = full + f
+    for c in shelf_cuts_r + shelf_cuts_l:
+        full = full - c
+
+    # Hollow the inner headlamp cheeks from the rear (+Y) and add OEM rear stiffening ribs.
+    hollow_r = build_rear_cheek_hollow_cutter_half(1.0)
+    hollow_l = build_rear_cheek_hollow_cutter_half(-1.0)
+    full = full - [hollow_r, hollow_l]
+    for rib in build_rear_support_ribs_half(1.0) + build_rear_support_ribs_half(-1.0):
+        full = full + rib
 
     full_solids = full.solids()
     assert len(full_solids) == 1, f"Expected 1 solid after full fuse, got {len(full_solids)}"
