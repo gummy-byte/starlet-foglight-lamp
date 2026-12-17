@@ -123,3 +123,80 @@
 - Completed Phase 2AC removal of non-OEM center vertical rear spines (`src/lib/rear.py`, `src/frame_master.py`, Quick Edit #32):
   - Removed the two vertical rear spines (`X = 0` and `|X| = 84.0`) from `build_rear_support_ribs_half`, shifted the `|X| = 84.0` upper-brow rib cleanly to `|X| = 82.0` (clear of the `|X| = 84.5` M6 step), made the center shelf cutter single-span (`X = -84.0..+84.0`), and applied `shelf_cuts` sequentially in `starlet_frame_master` for clean OCCT validity.
   - Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,942,489 mm³`, `2.078 kg` ASA), watertight `tmp/phase2ac_check.stl` (zero unmeshed faces), inspected QE32 Shaded/Preview and QE31 Shaded renders (`docs/renders/phase2ac_*.png`), and achieved project-best 100k-sample Scan → CAD median (`1.955 mm`, p90 `3.526 mm`, p95 `4.595 mm`).
+
+## 2026-12-16
+
+- Verified the existing Phase 2AD rear shelf trims (Quick Edit #33) without changing the master. At 81 < |X| < 88 mm the fresh STL reaches Y = 20.05 mm at Z = −34 and approximately 19.95 mm at Z = +39 on both sides. The previous right-side ledges reached 20.70 and 20.50 mm respectively. Both the saved 2AD check mesh and fresh export are single watertight volumes.
+- Updated tools/check_deviation.py to identify the input mesh, default to 2AD and accept a mesh path and sample count. Run `python3 tools/check_deviation.py tmp/phase2ad_check.stl --samples 100000` for the recorded comparison. With seeds 10/11, scan-to-CAD median/p90/p95 were 1.959/3.522/4.559 mm for 2AC and 1.960/3.519/4.556 mm for 2AD. These sampled point distances show no material global change and do not establish physical fit.
+- Phase 2AE (Quick Edit #34) filled the shelf notch before hollowing both cheeks, rounded the lower panel outline at R2.5 and rolled the rear vertical and bottom edges at R2. The master is one valid solid. Both default and 0.1 mm / 12° STL meshes pass watertight volume checks. The latter is now the deviation checker default. Sampled front profiles at X = 250, 300, 337, 351, 354 and 356 mm and both pairs of stud bore mesh vertices matched 2AD. See docs/renders/phase2ae_qe34_shaded.png for visual review.
+- Phase 2AF (Quick Edit #35) carried the 2 mm side radius around the 3.8 mm upper roll on both rear panels. The trim ends inside the upper cheek rib. Both STL checks passed, and the six sampled front sections and stud bore vertices matched 2AE. The checker now defaults to tmp/phase2af_check.stl. Review docs/renders/phase2af_qe35_shaded.png.
+- Phase 2AG (Quick Edit #36) straightened the lower pocket wall at |X| = 353 and added mirrored rear ramps (0.8 mm rearward per mm upward). Frontmost Y matched 2AF on a 0.1 mm XZ grid on both sides (|X| 325–395, Z −80 to −10). One valid solid and watertight check mesh. With +Z up, summed triangle area with normal Z < −0.70711 and centroid in X 341–353.1, Y > 1, Z −60 to −33 dropped from 70.78 to 7.36 mm². This local estimate depends on orientation. Check rear clearance and slice the split parts before printing. Estimated solid ASA mass increased by 14 g. Default check mesh is now phase2ag_check.stl.
+- Phase 2AH (Quick Edit #37) replaced the projecting bottom rib on both sides with a pitched web formed inside the pocket, rounded the floor at R4 and tapered the rear sill step. One valid solid, watertight STL. Frontmost Y matched 2AG at 0.1 mm spacing over |X| 325–405, Z −80 to 0. For upright printing the area of facets with normal Z below −0.70711 and centroid X 352–391, Y > −38, Z −61 to −32 fell from 824.07 to 79.78 mm² on the marked side. This is a local overhang estimate. Review the inner floor return and check actual supports after splitting. Default mesh is phase2ah_check.stl.
+- Phase 2AI (Quick Edit #38) lengthened the straight rear sill face on both sides, used R10 tangent transitions into the centre and a 6 mm 45° upper chamfer under the ramp. The trim ends at |X| = 383.5 before the bracket. Front depths matched 2AH on both 0.1 mm grids (|X| 325–405, Z −80 to 0). One valid solid and watertight phase2ai_check.stl. See docs/renders/phase2ai_sill.png.
+- Phase 2AJ swept a 3.2 mm radius under the rear sill into the centre on both sides. One valid solid and watertight phase2aj_check.stl. The 0.1 mm front projection comparison showed 29 edge samples per side at Z = −72.2 near X = ±385 beyond the trim. Sections at |X| = 384.5, 386 and 387.2 showed up to 0.012 mm variation in tessellated bottom depth. See docs/renders/phase2aj_sill.png and phase2aj_under.png.
+- Phase 2AK (Quick Edit #40) replaced the short shelf below the ramp with a common inclined cut and R5 tangent blend into the sill. The 3.2 mm underside radius is retained. Both front projections matched 2AJ across 0.1 mm grids (|X| 325–405, Z −80 to 0). One valid solid and watertight phase2ak_check.stl. Review the ramp side termination in docs/renders/phase2ak_qe40_shaded.png.
+- Phase 2AL (Quick Edit #41) extended the ramp to the rear panel, rounded its crest at R3 and carried the R2 side radius down the slope. The pocket relief ends at the middle rib. Both front depth grids matched 2AK (0.1 mm spacing, |X| 325–405, Z −80 to 0). One valid solid and watertight phase2al_check.stl. Review docs/renders/phase2al_qe41_shaded.png.
+- Phase 2AM (Quick Edit #42) removed the separate ramp side relief and aligned all inner pocket stations with the panel at |X| = 352.75 mm. Retained the R2 outer roll and R4 pocket floor fillet. Both front depth grids matched 2AL, and the 2AM check mesh is one watertight body. See docs/renders/phase2am_qe42_shaded.png.
+- Phase 2AN (Quick Edit #43) extended the ramp R2 past the selected 3.64 mm² planar remnant on both sides and tapered the radius toward the lower blend. The solid view retains face boundaries. The final 0.1 mm / 12° STL is one watertight volume. Front depth samples match 2AM in both 0.1 mm grids. See docs/renders/phase2an_qe43_shaded.png.
+- Phase 2AO (Quick Edit #44) extended the rear sill blank before trimming both sides to eliminate the exposed cheek end at |X| ≈ 360.4 mm. At Z = −62.1 mm the rear edge now stays at Y = −0.08 mm on both sides of that join. The front depth grids matched 2AN and the 2AO mesh is one watertight volume. See docs/renders/phase2ao_qe44_shaded.png.
+- Phase 2AP (Quick Edit #45) aligned both inner headlamp walls, ribs and pitched web to Y=22.5 mm from Z=−55.5 to +60, with a 3.2 mm lower return. The original aperture cutter has zero solid overlap with the extension blank after profiling. Sampled mount vertices matched 2AO. Front projection differences were confined to the mesh boundary on a 0.1 mm grid. Boolean cleanup warnings occurred, but OCCT validity and single watertight mesh checks passed. Allow for up to approximately 27.7 mm additional rear projection and check clearance and support under the new return before printing.
+- Phase 2AQ (Quick Edit #46) joined the flush cheek and lower rib to the sill with mirrored tapered supports, R4 lower transitions and R2 side rounding. The panel and ribs remain at Y=22.5 mm. The lamp cutter is reused. Front depth comparisons matched in the common interior, with 6–7 silhouette grid cells per side differing along the aperture at 0.1 mm sampling. Boolean cleanup warnings remain. The final solid passed validity and the STL is one watertight volume. Upright local near-horizontal underside area fell from 1067 to 11 mm² but total downward area steeper than 45° rose from 1146 to 1213 mm². Check supports, clearance and physical fit. See docs/renders/phase2aq_qe46_shaded.png.
+- Phase 2AR (Quick Edit #47) covered the exposed sill end with an R12 sweep following the R4 turn on both sides before applying the original lamp aperture. Solid view retains face boundaries. Boolean cleanup warnings persist but the master passed validity and the check STL is one watertight volume. Sampled tab and stud vertices matched 2AQ and sampled front vertices differed by less than 0.001 mm. See docs/renders/phase2ar_qe47_shaded.png.
+- Phase 2AS (Quick Edit #48) replaced both pitched webs with straight 3.2 mm ribs. At X = ±365 mm all three ribs per side reach Y = 22.5 mm. The solid lost 21,575 mm³ (about 23 g solid ASA). Front depth and silhouette matched 2AR at 0.1 mm spacing on both sides, and sampled mounting tabs and studs matched. Boolean cleanup warnings persist, but the solid is valid and the STL is one watertight volume. Check the 23.1 mm lower bridge for sag or supports in the final orientation. See docs/renders/phase2as_ribs.png.
+- Phase 2AT (Quick Edit #49) replaced the Z=60 rear ledge with an R4 tangent ramp starting at Y=22.5 and blended the upper cheek into the rail below the tab on both sides. Sampled tab, stud and front vertices matched 2AS. The 0.1 mm projection grids matched in the common interior with 2–5 silhouette cells per side differing along the mesh boundary. Boolean cleanup warnings persist. The CAD solid passed validity and the mesh is a single watertight volume. Review phase2at_qe49_shaded.png and phase2at_tab.png. Verify supports when slicing.
+- Phase 2AU (Quick Edit #50) extended the hollow to Z 78.5 on both sides. Scan sections confirmed the recessed wall, while the two 3.2 mm gussets at |X| 368 and 399 per side are a design choice. Reduced the rear ramp slope from 2 to 0.8 mm per mm of Z. Saved 33,065 mm³ (about 35 g solid ASA). Sampled upper wall depth along Y was at least 7.55 mm rounded. Local downward-facing area beyond 45° in upright orientation fell from 3287 to 2376 mm² on the selected side. Tab and stud samples matched 2AT, as did common front interior depths. The 0.1 mm projection grids differed by 1 and 6 silhouette samples at the opening edges. Existing Boolean cleanup warnings persist. One valid solid and one watertight mesh shell. Check actual supports, mounting strength and fit on a print. See phase2au_scan.png and phase2au_ribs.png in docs/renders.
+
+## 2026-12-16 — Phase 2AV (Quick Edit 51)
+
+- Opened four rear pockets per upper and lower lamp rail on both sides. Three 3.2 mm webs per rail separate the pockets. The outer pockets taper in depth before the mount roots.
+- One valid solid, watertight mesh, sampled vertical skins ≥3.21 mm. Solid volume fell by 83,100 mm³. Check bridging across the 35.1 mm upper and 28.85 mm lower spans during slicing. Fit and stiffness remain untested.
+
+## 2026-12-16 — Phase 2AW (Quick Edit 52)
+
+- Moved the mirrored upper cheek trim end from X 442 to 434 mm and increased its radius from 16 to 23 mm to separate the blend from the first pocket. One valid solid and watertight STL. The sampled opening at Y 15 changed by less than 0.001 mm.
+
+## 2026-12-16 — Phase 2AX (Quick Edit 53)
+
+- Opened both upper lamp corners into the cheek hollow with a curved floor and a 3.2 mm web at |X| 416–419.2. Preserved the 3.2 mm divider before the first rail pocket.
+- Sampled front depth and upper mounting tab vertices unchanged. Aperture wall measured 3.67 mm minimum at Y 16, 19 and 22. At Y 25 the section intersects the sloping rear return, leaving a local 2.51 mm projected land. Check this lip during print review. Valid single solid and watertight mesh despite boolean cleanup warnings.
+
+## 2026-12-16 — Phase 2AY (Quick Edit 54)
+
+- Replaced the crossing cheek and corner cavities with one rounded loft above the horizontal web on both sides. Preserved the separate outboard bay. Sampled front depth and top tab vertices unchanged.
+- Valid CAD solid. Raw STL has two zero-area triangles at X ±352.75, Y 18.7, Z 40. Removed only these from the check mesh and verified it reloads as one watertight volume. Recheck future exports before slicing.
+
+## 2026-12-16 — Phase 2AZ (Quick Edit 55)
+
+- Blended the rear brow into both cheeks with a curved loft and moved the shelf trim clear of the pocket floor. Increased the panel side roll to 2.2 mm.
+- Sampled front depth remained unchanged. The raw STL passed the single-volume and watertightness checks without mesh cleanup despite the CAD boolean cleanup warning.
+
+## 2026-12-16 — Phase 2BA (Quick Edit 56)
+
+- Trimmed both rear brow ridges to a curved 25 mm transition terminating at the pocket ceiling. Sampled front depth, stud, tab and adjacent rib vertices unchanged. Raw STL is one watertight volume despite the CAD cleanup warning.
+- Removed 1,326 mm³ across both sides. In the upright orientation the projected steep underside area in the selected region (X 336–366, Y −16..27, Z above 41 through the roof) rose from 566.5 to 569.5 mm². Review roof bridging and supports during slicing.
+
+## 2026-12-16 — Phase 2BB (Quick Edit 57)
+
+- Continued the curved rail underside through both cheek pockets before adding the ribs. At X 353.9 and 354.1 the roof now measures Z 78.844 and 78.847 mm, eliminating the 0.34 mm drop.
+- Raw STL is a single watertight volume despite a boolean cleanup warning. Sampled front depth unchanged. Removed 1,628 mm³. Check roof support during slicing.
+
+## 2026-12-16 — Phase 2BC (Quick Edit 58)
+
+- Merged the cheek and brow cuts under one arched ceiling and rounded the inner return to R0.8. Checked the selected view, mirror and wall close-up. Both old cut ends and the horizontal lip at Z 78.2 are absent in the check mesh.
+- Sampled front depth and mounting tab and stud vertices unchanged. Roof at X 353.9 and 354.1 measures Z 78.843 and 78.846. One valid solid and one watertight raw mesh despite boolean cleanup warnings. Net solid change +497 mm³.
+
+## 2026-12-16 — Phase 2BD (Quick Edit 59)
+
+- Replaced the overlapping lower ramp with a tapered side blend, increased the inner corner radius to 3.5 mm and curved the underside into the sill. Checked both marked views and mirrored side details.
+- One valid solid and watertight raw mesh despite boolean cleanup warnings. Front depth grid, sampled bracket and stud vertices unchanged. Solid volume fell by 1,201 mm³. In the marked region (X 333–394, Y above −10, Z −73 to −31) estimated steep downward area fell from 2,511 to 2,440 mm² upright. Still verify support during slicing.
+
+## 2026-12-17 — Phase 2BE
+
+- Rebuilt both lower lamp pockets using the scan as a reference. Removed the solid support wedge and low cross-rib, widened the pocket toward the grille and curved the lower lip clear of the mounting root. Preserved extra skin for printing. See docs/renders/phase2be_scan_comparison.png.
+- At X 365 and Z −55 and −60 mm the rear surface is now 3.83 and 4.39 mm behind the scan. Sampled lip thickness ≥3.70 mm. Sampled tab and stud vertices unchanged. Interior front depth matched on both 0.1 mm grids with silhouette variation of one cell.
+- One valid CAD solid and watertight raw mesh despite boolean cleanup warnings. Solid volume down 106,527 mm³. Recheck support, stiffness and vehicle fit before production.
+
+## 2026-12-17 — Phase 2BF
+
+- Extended both open lower pocket floors into the lamp sill with an R1.8 underside roll. Sampled lip thickness 3.69 mm minimum. Added 4,486 mm³ total. Check support under the longer return during slicing.
+- One valid solid and watertight raw mesh despite the extension cleanup warning. Sampled studs and bracket ends unchanged. Both front projections agree inside the one-cell silhouette boundary at 0.1 mm spacing.

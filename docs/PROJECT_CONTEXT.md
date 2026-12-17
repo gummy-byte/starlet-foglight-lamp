@@ -40,11 +40,11 @@ Clean parametric B-Rep CAD rebuild of a Toyota Starlet foglight frame from the c
 
 ## Current State
 
-**Phase 2AC clean OEM rear finish (hollow cheeks, swept `R = 3.8–4.0 mm` rear shelf fillets, flush M6 strips & L-gusset ribs)** (`src/frame_master.py::starlet_frame_master`, document `174d4054-1aec-5197-a7bc-ee00605aae7e`):
-- **Validity & Bounds:** 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,942,489 mm³`, `2.078 kg` ASA — 242 g lighter than solid cheeks; watertight STL with zero unmeshed faces).
+**Phase 2BF rear finish under review (hollow lamp rails and cheeks, swept `R = 3.8 mm` rear shelf fillets, flush M6 strips & L-gusset ribs)** (`src/frame_master.py::starlet_frame_master`, document `174d4054-1aec-5197-a7bc-ee00605aae7e`):
+- **Validity & Bounds:** 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,795,246 mm³`, `1.921 kg` ASA; watertight raw check STL).
 - **Front Surfaces, Upper Brow & OEM Rear Structure:**
   - Approved front surfaces unchanged: flush upper grille return roof (`upper_shelf` tucked inside `outer_fascia`) with verified `R = 2.5 mm` rolled brow fillet, G2-smooth `ruled=False` grille-cheek lofts with `R = 3.0 mm` continuous base lip, G1-tangent shroud-to-sill blend, and buried interior sill top.
-  - `src/lib/rear.py`: `build_rear_shelf_blend_half` finishes the full rear grille top edge (`|X| = 0..354`) with a single-span `R = 4.0 mm` center fillet (`|X| <= 84`), one continuous swept `R = 3.8 mm` fillet wrapping around the `R = 3.5 mm` filleted M6-to-outer diagonal step (`|X| = 85..355`), and `R = 1.8 mm` filleted flush overhang trims; `build_rear_cheek_hollow_cutter_half` hollows both inner headlamp cheeks (`Z = -62..+62`, `>= 6.0 mm` walls); `build_rear_support_ribs_half` adds 15 OEM L-gusset upper-brow trough ribs (`X = 0, ±42, ±82, ±129..±312`) and 3 horizontal inner-cheek pocket ribs per side (no non-OEM vertical rear spines).
-- **Scan Deviation (`tmp/phase2ac_check.stl` vs `scans/cover_lampu_V3alt.stl`, 100k surface samples):**
-  - Overall Scan → CAD: median `1.955 mm`, p90 `3.526 mm`, p95 `4.595 mm` (CAD → Scan: median `2.115 mm`, p90 `6.021 mm`).
-- **Next:** User sign-off on the Phase 2AC rear finish, then commit + Phase 3 (archival STEP export) & Phase 4 (6-piece printable split + `cad model dfm`).
+  - `src/lib/rear.py`: `build_rear_shelf_blend_half` finishes the full rear grille top edge (`|X| = 0..354`) with a single-span `R = 3.8 mm` center fillet (`|X| <= 84.55`), one continuous swept `R = 3.8 mm` fillet wrapping around the `R = 4.2 mm` filleted M6-to-outer diagonal step (`|X| = 84.55..355`), and `R = 1.8 mm` filleted flush overhang trims; `build_rear_cheek_hollow_cutter_half` hollows both inner headlamp cheeks (floor at Z = −68.2 mm, minimum sampled lip thickness 3.69 mm); `build_rear_support_ribs_half` adds 15 OEM L-gusset upper-brow trough ribs (`X = 0, ±42, ±82, ±129..±312`) and 2 upper tab gussets and 2 horizontal ribs per side. The lower cavity is open below the −8 mm rib. The former wedge and −36 mm web have been removed.
+- **Scan Deviation (`tmp/phase2bf_check.stl` vs `scans/cover_lampu_V3alt.stl`, 100k surface samples):**
+  - Overall Scan → CAD: median `1.933 mm`, p90 `3.284 mm`, p95 `4.006 mm` (CAD → Scan: median `2.109 mm`, p90 `5.722 mm`).
+- **Next:** User sign-off on the Phase 2BF rear finish, then commit + Phase 3 (archival STEP export) & Phase 4 (6-piece printable split + `cad model dfm`).

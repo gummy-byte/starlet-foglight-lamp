@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import build123d as bd
 from bd_materials import plastics
 from bd_materials.processes import fdm
@@ -10,6 +12,8 @@ from cad.build123d import memo
 
 from lib.datums import bow_profile_at, fit_bow_curves, load_bow_table
 from lib.headlamp import (
+    lamp_rail_pockets,
+    upper_corner_pockets,
     build_grille_cheek_close_half,
     build_inner_pillar_shroud_half,
     build_lower_lamp_sill_half,
@@ -24,8 +28,12 @@ from lib.mounting import (
     build_top_tabs_half,
 )
 from lib.rear import (
+    brow_skin_trim,
+    cheek_roof_trim,
     build_rear_cheek_hollow_cutter_half,
     build_rear_shelf_blend_half,
+    rear_panel_finish,
+    lower_lip_relief,
     build_rear_support_ribs_half,
 )
 
@@ -398,6 +406,50 @@ def build_grille_bucket_half(
     return lower_grille
 
 
+@memo
+def flush_cheek_stock():
+    """Continue the inner lamp wall to the panel plane, using the original aperture."""
+    with bd.BuildSketch(bd.Plane.YZ.offset(352.75)) as sk:
+        with bd.BuildLine():
+            bd.Line((-7, -58), (0, -58))
+            bd.Bezier((0, -58), (0, -44), (22.5, -26), (22.5, -14))
+            bd.Polyline((22.5, -14), (22.5, 60), (11, 60),
+                        (6, 27), (-7, -30), (-7, -58))
+        bd.make_face()
+    blank = bd.Box(68.25, 29.5, 118).translate((386.875, 7.75, 1))
+    stock = (blank - lamp_opening_cutter_right()) & bd.extrude(sk.sketch, amount=68.25)
+    return stock.solids()[0]
+
+
+@memo
+def upper_cheek_transition():
+    """Blend the flush panel into the rising rear rail below the top tab."""
+    with bd.BuildSketch(bd.Plane.XY.offset(61)) as land:
+        with bd.BuildLine():
+            bd.Polyline((356, 12), (356, 24.1), (387, 24.1),
+                        (405, 26.65), (405, 12), close=True)
+        bd.make_face()
+        bd.fillet([v for v in land.vertices() if abs(v.X - 387) < .01], radius=32)
+    # Close the underside up to the tab before cutting one continuous ceiling.
+    with bd.BuildSketch(bd.Plane.XY.offset(77)) as ceiling:
+        with bd.BuildLine():
+            bd.Polyline((354, 0), (354, 21.35), (415, 28.45), (415, 5), (384, 2), close=True)
+        bd.make_face()
+    roof = bd.extrude(ceiling.sketch, amount=4.4)
+    fill = (bd.extrude(land.sketch, amount=16) + roof).solids()[0]
+    with bd.BuildSketch(bd.Plane.YZ.offset(351)) as ramp:
+        with bd.BuildLine():
+            bd.Polyline((22.5, 43), (22.5, 61.65), (35, 77.275),
+                        (48, 77.275), (48, 43), close=True)
+        bd.make_face()
+        bd.fillet([v for v in ramp.vertices() if abs(v.Y - 61.65) < .01], radius=5)
+    # Start the return earlier and clear the rail before its first pocket.
+    tool = bd.extrude(ramp.sketch, amount=83).solids()[0]
+    end = [e for e in tool.edges() if abs(e.center().X - 434) < .01
+           and abs(e.center().Y - 22.5) < .01]
+    return fill, bd.fillet(end, radius=23).solids()[0]
+
+
 @model
 def starlet_frame_master():
     """Phase 2C continuous full-span parametric B-Rep master of the Starlet foglight frame."""
@@ -426,13 +478,37 @@ def starlet_frame_master():
     for c in shelf_cuts_r + shelf_cuts_l:
         full = full - c
 
+    patch, edge_trim = rear_panel_finish()
+    full = full + patch + bd.mirror(patch, bd.Plane.YZ)
+
     # Hollow the inner headlamp cheeks from the rear (+Y) and add OEM rear stiffening ribs.
     hollow_r = build_rear_cheek_hollow_cutter_half(1.0)
     hollow_l = build_rear_cheek_hollow_cutter_half(-1.0)
+    # Trim the taller upper rail locally below the mounting tab.
+    fill, limit = upper_cheek_transition()
+    full = full + fill + bd.mirror(fill, bd.Plane.YZ)
+    full = full - [limit, bd.mirror(limit, bd.Plane.YZ)]
+    # End the old hollow at the inner face of the new upright rib.
+    hollow_r = hollow_r - bd.Box(20, 70, 32).translate((426, 20, 72))
+    # Trim the continuous inner wall to one arched ceiling before cutting.
+    hollow_r = (hollow_r - cheek_roof_trim()) + brow_skin_trim()
+    hollow_l = bd.mirror(hollow_r, bd.Plane.YZ)
+    # Extend only the thin floor. The pocket and the underside roll
+    # cut the same blank so the lip stays open through to the jamb.
+    lip_stock = bd.Box(27, 8, 4.6).translate((365.5, -1.15, -69.99))
+    full = full + lip_stock + bd.mirror(lip_stock, bd.Plane.YZ)
     full = full - [hollow_r, hollow_l]
+    full = full - [edge_trim, bd.mirror(edge_trim, bd.Plane.YZ)]
+    lip = lower_lip_relief()
+    full = full - [lip, bd.mirror(lip, bd.Plane.YZ)]
+    extension = flush_cheek_stock() - hollow_r
+    extension = extension - lamp_opening_cutter_right()
+    full = full + extension + bd.mirror(extension, bd.Plane.YZ)
     for rib in build_rear_support_ribs_half(1.0) + build_rear_support_ribs_half(-1.0):
         full = full + rib
 
+    pockets = lamp_rail_pockets() + upper_corner_pockets()
+    full = full - pockets - [bd.mirror(p, bd.Plane.YZ) for p in pockets]
     full_solids = full.solids()
     assert len(full_solids) == 1, f"Expected 1 solid after full fuse, got {len(full_solids)}"
     part = full_solids[0]

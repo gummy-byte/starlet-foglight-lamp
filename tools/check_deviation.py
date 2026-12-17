@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
@@ -9,15 +10,22 @@ import trimesh
 
 ROOT = Path(__file__).resolve().parent.parent
 SCAN_PATH = ROOT / "scans" / "cover_lampu_V3alt.stl"
-CAD_PATH = ROOT / "tmp" / "phase2f_check.stl"
+CAD_PATH = ROOT / "tmp" / "phase2bf_check.stl"
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mesh", nargs="?", type=Path, default=CAD_PATH)
+    parser.add_argument("--samples", type=int, default=120000)
+    args = parser.parse_args()
+    if args.samples < 1:
+        parser.error("--samples must be positive")
+    print(f"CAD mesh {args.mesh} | {args.samples} samples per surface")
     scan = trimesh.load(SCAN_PATH, force="mesh")
-    cad = trimesh.load(CAD_PATH, force="mesh")
+    cad = trimesh.load(args.mesh, force="mesh")
 
-    s_pts, _ = trimesh.sample.sample_surface(scan, 120000, seed=10)
-    c_pts, _ = trimesh.sample.sample_surface(cad, 120000, seed=11)
+    s_pts, _ = trimesh.sample.sample_surface(scan, args.samples, seed=10)
+    c_pts, _ = trimesh.sample.sample_surface(cad, args.samples, seed=11)
 
     t_scan = cKDTree(s_pts)
     t_cad = cKDTree(c_pts)

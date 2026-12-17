@@ -305,3 +305,64 @@ def build_outer_lamp_pillar_half(side: float = 1.0) -> bd.Solid:
     solids = pillar.solids()
     assert len(solids) == 1 and solids[0].is_valid, f"Invalid outer pillar: {len(solids)}"
     return solids[0]
+
+
+@memo
+def lamp_rail_pockets():
+    """Rear-open bays following the trimmed aperture, with full-depth transverse webs."""
+    # X, lower and upper Z limits of the finished rail, forward Y at the
+    # lower and upper edges. Keep the cutters clear of all four tab roots.
+    brow = [
+        (435,67.2,84.77,2,9.35), (445,69.23,84.9,4,10.8),
+        (455,70.29,85.04,5.6,12.3), (465,70.76,85.17,7.3,13.8),
+        (485,71.68,85.45,10.7,16.8), (505,72.69,85.74,14,20),
+        (525,73.6,86.04,17.5,23.2), (545,74.22,86.36,21,26.5),
+        (565,74.88,86.68,24.5,29.9), (575,75.34,86.85,26.3,31.6),
+        (585,75.9,87.02,28.1,33.4)]
+    sill = [
+        (435,-71.8,-58.41,-32,-34.8), (455,-71.23,-58.2,-30,-32.4),
+        (475,-70.7,-57.78,-28,-30.1), (495,-70.15,-57.27,-25.7,-27.7),
+        (515,-69.49,-56.73,-23.3,-25.1), (535,-68.55,-56.19,-20.8,-22.5),
+        (555,-67.56,-55.55,-18,-19.7), (565,-67.06,-55.11,-16.6,-18.2)]
+    tools = []
+    for stations, end in ((brow,585), (sill,560)):
+        for i in range(4):
+            pitch = (end - 435 + 3.2) / 4
+            start = 435 + i * pitch
+            sections = []
+            for j in range(5):
+                x = start + (pitch - 3.2) * j / 4
+                a,b = next((a,b) for a,b in zip(stations,stations[1:]) if a[0] <= x <= b[0])
+                t = (x-a[0])/(b[0]-a[0])
+                lo,hi,y0,y1 = [u+t*(v-u) for u,v in zip(a[1:],b[1:])]
+                # Small allowance for spline curvature between measured stations.
+                wall = 3.35
+                taper = 6*(j/4)**2 if i == 3 else 0
+                depth = 3.85 + taper
+                slope = (y1-y0)/(hi-lo)
+                with bd.BuildSketch(bd.Plane.YZ.offset(x)) as sk:
+                    bd.Polygon((y0+depth+wall*slope,lo+wall), (85,lo+wall),
+                               (85,hi-wall), (y1+depth-wall*slope,hi-wall), align=None)
+                sections.append(sk.sketch.faces()[0])
+            tools.append(bd.loft(sections).solids()[0])
+    return tools
+
+
+@memo
+def upper_corner_pockets():
+    """Open the cheek into the brow, leaving webs at 416 and 431.8 mm."""
+    # The inboard bay is now part of the continuous cheek loft.
+    with bd.BuildSketch(bd.Plane.XZ.offset(-46)) as profile:
+        with bd.BuildLine():
+            bd.Spline((419.2, 65.1), (420, 65.5), (425, 67.7), (431.8, 70.2))
+            bd.Polyline((431.8, 70.2), (431.8, 78.5), (419.2, 78.5), (419.2, 65.1))
+        bd.make_face()
+    blank = bd.extrude(profile.sketch, amount=50)
+    # Rake the back of the front skin with the brow, keeping the tab intact.
+    sections = []
+    for x in (399, 433):
+        y = 1.6 + .14*(x-400)
+        with bd.BuildSketch(bd.Plane.YZ.offset(x)) as sk:
+            bd.Polygon((y, 52), (48, 52), (48, 80), (y+11.5, 80), align=None)
+        sections.append(sk.sketch.faces()[0])
+    return list((blank & bd.loft(sections)).solids())
