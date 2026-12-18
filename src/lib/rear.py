@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import math
+
 import build123d as bd
+from OCP.BRepFilletAPI import BRepFilletAPI_MakeFillet
 from cad.build123d import memo
 
 from lib.datums import bow_profile_at, fit_bow_curves, load_bow_table, z_top_at
@@ -117,9 +120,8 @@ def build_rear_shelf_blend_half(side: float = 1.0) -> tuple[list[bd.Solid], list
         bd.fillet(v_step, radius=1.8)
     fillers.append(bd.extrude(sk_fill.sketch, amount=4.5).translate((0.0, 0.0, 37.5)).solids()[0])
 
-    # 2. Full-span center + M6-strip rear overhang trim (built once for side > 0, X = -120.5..+120.5):
-    # Follows grille_wall's exact R=1.8 mm filleted rear contour (+0.05 mm offset to avoid coplanar subtraction)
-    # so zero sliver remains at |X| = 84.5 or |X| = 113.5..120.5 at either top or bottom.
+    # 2. Full-span center + M6-strip rear overhang trim (built once for side > 0):
+    # Follows grille_wall's exact R=1.8 mm filleted rear contour (+0.05 mm on center/M6 walls).
     with bd.BuildSketch(bd.Plane.XY) as sk_trim:
         with bd.BuildLine():
             bd.Polyline(
@@ -138,38 +140,51 @@ def build_rear_shelf_blend_half(side: float = 1.0) -> tuple[list[bd.Solid], list
         bd.make_face()
         v_inner = [v for v in sk_trim.vertices() if v.Y < 24.0]
         bd.fillet(v_inner, radius=1.8)
-    cutters.append(bd.extrude(sk_trim.sketch, amount=7.5).translate((0.0, 0.0, 36.0)).solids()[0])
     cutters.append(bd.extrude(sk_trim.sketch, amount=8.0).translate((0.0, 0.0, -37.0)).solids()[0])
 
-    # 3. Center dual-window R=3.8 mm top-rear fillet cutter (X = -84.55..+84.55, built once for side > 0):
-    # Meets the full-span sk_trim boundary at |X|=84.55 cleanly with zero sliver.
-    r = 3.8
-    yc_c, zc_c = 20.05 - r, 42.0 - r
-    with bd.BuildSketch(bd.Plane.YZ.offset(-84.55)) as sk_c:
+    # 3. Unified full-span top-rear R=3.8 mm fillet + overhang trim envelope (X = -340..+340, Z = 36.0..43.5):
+    # Simultaneous BRepFilletAPI_MakeFillet (R=3.8 mm top-rear, R=1.8 mm vertical wall corners)
+    # guarantees exact R=1.8 mm lower-wall registration and manifold spherical-blend corners at |X|=84.55 & 120.5.
+    pts_env = [
+        (-352.75, 0.0),
+        (-352.75, 22.55),
+        (-120.5, 22.55),
+        (-113.5, 13.45),
+        (-84.55, 13.45),
+        (-84.55, 20.05),
+        (84.55, 20.05),
+        (84.55, 13.45),
+        (113.5, 13.45),
+        (120.5, 22.55),
+        (352.75, 22.55),
+        (352.75, 0.0),
+    ]
+    with bd.BuildSketch(bd.Plane.XY) as sk_env:
         with bd.BuildLine():
-            bd.Line((yc_c, 42.0), (26.0, 44.0))
-            bd.Line((26.0, 44.0), (26.0, zc_c))
-            bd.Line((26.0, zc_c), (20.05, zc_c))
-            bd.CenterArc((yc_c, zc_c), r, 0.0, 90.0)
+            bd.Polyline(*pts_env, close=True)
         bd.make_face()
-    cutters.append(bd.extrude(sk_c.sketch, amount=169.1).solids()[0])
-
-    # 4. Continuous swept R=3.8 mm top-rear fillet along M6 strip + diagonal step + outer wall (X = 84.55..340.0):
-    # Path corner radius (4.2 mm) > r (3.8 mm) guarantees zero self-intersection.
-    with bd.BuildLine() as path_ln:
-        bd.Polyline((84.55, 13.45, 42.0), (113.5, 13.45, 42.0), (120.5, 22.5, 42.0), (340.0, 22.5, 42.0))
-        bd.fillet(path_ln.vertices()[1:-1], radius=4.2)
-    path_wire = path_ln.wire()
-    pln_sw = bd.Plane(origin=(84.55, 13.45, 42.0), x_dir=(0, 1, 0), z_dir=(1, 0, 0))
-    with bd.BuildSketch(pln_sw) as sk_sw:
-        with bd.BuildLine():
-            bd.Line((-r, 0.0), (2.5, 1.5))
-            bd.Line((2.5, 1.5), (2.5, -r))
-            bd.Line((2.5, -r), (0.0, -r))
-            bd.CenterArc((-r, -r), r, 0.0, 90.0)
-        bd.make_face()
-    swept_cut = bd.sweep(sk_sw.sketch.faces()[0], path=path_wire).solids()[0]
-    cutters.append(swept_cut)
+    env_sharp = bd.extrude(sk_env.sketch, amount=6.02).translate((0.0, 0.0, 36.0)).solids()[0]
+    top_e = [
+        e for e in env_sharp.edges()
+        if abs(e.center().Z - 42.02) < 0.01 and e.center().Y > 5.0 and abs(e.center().X) < 350.0
+    ]
+    vert_e = [
+        e for e in env_sharp.edges()
+        if abs(e.center().Z - 39.0) < 1.0 and e.center().Y > 5.0 and abs(e.center().X) < 350.0
+    ]
+    mk = BRepFilletAPI_MakeFillet(env_sharp.wrapped)
+    for e in top_e:
+        mk.Add(3.8, e.wrapped)
+    for e in vert_e:
+        mk.Add(1.8, e.wrapped)
+    mk.Build()
+    env_filleted = bd.Solid(mk.Shape()).solids()[0]
+    cut_region = bd.Box(
+        680.0, 18.0, 6.02, align=(bd.Align.CENTER, bd.Align.MIN, bd.Align.MIN)
+    ).translate((0.0, 8.0, 36.0))
+    top_shelf_cut = (cut_region - env_filleted).solids()[0]
+    assert top_shelf_cut.is_valid, "Unified top_shelf_cut failed validity"
+    cutters.append(top_shelf_cut)
 
     return fillers, cutters
 
@@ -416,24 +431,189 @@ def cheek_roof_trim():
         sections.append(sk.sketch.faces()[0])
     return bd.loft(sections).solids()[0]
 
+_UNDERSIDE_CURVE = [
+    # (x, z_level) — one continuous G2-smooth underside datum across outer_fascia (334.5..346.7),
+    # cheek_r (334.5..356), lower_lip_bridge, and lower_lamp_sill (356..381.5).
+    (333.5, -72.160),  # clears air below outer_fascia (-72.102) at inboard lead-in
+    (334.5, -72.087),  # crosses exact outer_fascia z_bot_at(334.5)
+    (338.0, -72.004),  # outer_fascia (-72.034) + 0.03 mm
+    (342.0, -71.943),  # outer_fascia (-71.973) + 0.03 mm
+    (346.5, -71.872),  # smooth transition into cheek crest (-71.902 + 0.03 mm)
+    (349.5, -71.870),
+    (352.5, -71.870),
+    (356.0, -71.875),  # sill (-71.900) + 0.025 mm
+    (358.5, -71.902),  # gentle downward ease into sill pocket (no Gibbs overshoot)
+    (361.0, -71.948),  # sill (~-72.039) + 0.091 mm
+    (363.5, -71.998),  # sill (~-72.055) + 0.057 mm
+    (365.5, -72.024),  # sill (-72.054) + 0.030 mm
+    (368.5, -72.020),  # sill (-72.050) + 0.030 mm
+    (372.0, -72.028),  # sill (-72.058) + 0.030 mm
+    (376.0, -72.056),  # sill (-72.086) + 0.030 mm
+    (378.5, -72.082),  # sill (-72.112) + 0.030 mm
+    (380.0, -72.100),  # sill (-72.130) + 0.030 mm
+    (381.5, -72.145),  # clean sill crossing (~sill -72.150)
+    (382.5, -72.240),  # clears air below sill (-72.164) at outboard runout
+]
+
+
+def underside_z_at(x: float) -> float:
+    """Interpolate the continuous leveled underside height from `_UNDERSIDE_CURVE`."""
+    if x <= _UNDERSIDE_CURVE[0][0]:
+        return _UNDERSIDE_CURVE[0][1]
+    if x >= _UNDERSIDE_CURVE[-1][0]:
+        return _UNDERSIDE_CURVE[-1][1]
+    for (x0, z0), (x1, z1) in zip(_UNDERSIDE_CURVE, _UNDERSIDE_CURVE[1:]):
+        if x <= x1:
+            t = (x - x0) / (x1 - x0)
+            return z0 + t * (z1 - z0)
+    return _UNDERSIDE_CURVE[-1][1]
+
+
+_LOWER_LIP_STATIONS = [
+    # (x, y_rear, bottom_z, r_fillet, (tx, ty))
+    # Uses underside_z_at(x) inside lower_lip_relief so the floor cutout stays tangent to the leveled floor.
+    (344.0,  4.538, -71.912, 0.80, (1.00,  0.00)),
+    (345.5,  4.51, -71.888, 0.80, (1.00,  0.00)),
+    (347.0,  4.30, -71.872, 0.80, (0.99, -0.10)),
+    (349.5,  3.60, -71.870, 1.35, (0.97, -0.23)),
+    (353.0,  2.48, -71.871, 1.80, (0.97, -0.25)),
+    (356.0,  1.65, -71.875, 1.80, (0.98, -0.21)),
+    (358.0,  1.25, -71.897, 1.80, (0.98, -0.19)),
+    (360.0,  0.90, -71.930, 1.80, (0.98, -0.16)),
+    (362.5,  0.52, -71.978, 1.80, (0.99, -0.13)),
+    (365.5,  0.16, -72.024, 1.80, (0.99, -0.10)),
+    (368.5, -0.06, -72.020, 1.80, (1.00, -0.06)),
+    (372.0, -0.19, -72.028, 1.80, (1.00, -0.02)),
+    (376.0, -0.18, -72.056, 1.80, (1.00,  0.03)),
+    (378.5, -0.11, -72.082, 1.80, (1.00,  0.06)),
+    (380.0, -0.01, -72.100, 1.80, (0.99,  0.08)),
+    (381.5,  0.18, -72.145, 1.80, (0.99,  0.11)),
+]
+
+
 @memo
-def lower_lip_relief():
-    """Run the grille end into the native lamp sill, retaining its rear face."""
-    # Ease into the native sill just inboard of the mounting root.
+def lower_lip_bridge() -> bd.Solid:
+    """Loft oversized rear bridge blank (extending below underside_level_cut) across X=355..380."""
     sections = []
-    for x, y, bottom in [(338,4.7,-72.1), (341,4.46,-71.93),
-                          (346,3.82,-71.89), (352,2.63,-71.88),
-                          (360,1.05,-71.92), (368,.03,-72.02),
-                          (374,-.22,-72.07), (378,-.19,-72.10),
-                          (381,-.032,-72.15), (383,.22,-72.24)]:
-        with bd.BuildSketch(bd.Plane.YZ.offset(x)) as sk:
+    y_front = -10.0
+    z_top = -67.5
+    z_bot = -72.30
+    tuck_y = {378.5: 0.15, 380.0: -0.20}
+    for x, y_rear, _b, _r, _t in _LOWER_LIP_STATIONS:
+        if x < 355.0 or x > 380.5:
+            continue
+        yr = tuck_y.get(x, y_rear + 0.6)
+        pln = bd.Plane.YZ.offset(x)
+        with bd.BuildSketch(pln) as sk:
             with bd.BuildLine():
-                bd.CenterArc((y-1.8,bottom+1.8), 1.8, -90, 90)
-                bd.Polyline((y,bottom+1.8), (y,-61), (14,-61),
-                            (14,-76), (-9,-76), (-9,bottom-.18))
-                bd.Bezier((-9,bottom-.18), (-8,bottom-.04),
-                          (-7,bottom), (-6,bottom))
-                bd.Line((-6,bottom), (y-1.8,bottom))
+                bd.Polyline((y_front, z_bot), (yr, z_bot), (yr, z_top), (y_front, z_top), close=True)
             bd.make_face()
         sections.append(sk.sketch.faces()[0])
-    return bd.loft(sections).solids()[0]
+    return bd.loft(sections, ruled=False).solids()[0]
+
+
+@memo
+def underside_level_cut() -> bd.Solid:
+    """Level outer_fascia, cheek_r, lower_lip_bridge, and sill onto one unbroken underside surface."""
+    sections = []
+    for x, z_lvl in _UNDERSIDE_CURVE:
+        pln = bd.Plane.YZ.offset(x)
+        with bd.BuildSketch(pln) as sk:
+            with bd.BuildLine():
+                bd.Polyline((-43.0, -73.0), (6.0, -73.0), (6.0, z_lvl), (-43.0, z_lvl), close=True)
+            bd.make_face()
+        sections.append(sk.sketch.faces()[0])
+    return bd.loft(sections, ruled=False).solids()[0]
+
+
+@memo
+def lower_lip_relief() -> bd.Solid:
+    """Trim cheek_r and lower_lip_bridge cleanly along the continuous rear-bottom curve (X=344..381.5)."""
+    sections = []
+    for x, y_rear, _bottom, r, (tx, ty) in _LOWER_LIP_STATIONS:
+        bottom = underside_z_at(x)
+        t = bd.Vector(tx, ty, 0.0).normalized()
+        out_dir = bd.Vector(-t.Y, t.X, 0.0)
+        pln = bd.Plane(origin=(x, y_rear, bottom), x_dir=out_dir, z_dir=t)
+        top_y = -67.5 - bottom
+        with bd.BuildSketch(pln) as sk:
+            with bd.BuildLine():
+                bd.CenterArc((-r, r), r, -90, 90)
+                bd.Polyline((0.0, r), (0.0, top_y), (8.0, top_y), (8.0, -1.5), (-r, -1.5), (-r, 0.0))
+            bd.make_face()
+        sections.append(sk.sketch.faces()[0])
+    return bd.loft(sections, ruled=False).solids()[0]
+
+
+@memo
+def bottom_rear_fillet_half(top_d: float = 26.0, bot_d: float = 38.0, radius: float = 0.80) -> bd.Solid:
+    """Loft a unified watertight bottom-rear fillet + lower-lip relief cutter across |X|=0..381.5 mm."""
+    bow = load_bow_table()
+    coeffs = fit_bow_curves(bow)
+
+    def _sec(origin: bd.Vector, out_dir: bd.Vector, r: float, flare_x: float, top_h: float) -> bd.Face:
+        pln = bd.Plane(origin=origin, x_dir=out_dir, y_dir=bd.Vector(0, 0, 1))
+        with bd.BuildSketch(pln) as sk:
+            with bd.BuildLine():
+                bd.CenterArc((-r, r), r, -90, 90)
+                bd.Polyline((0.0, r), (flare_x, top_h), (8.0, top_h), (8.0, -1.5), (-r, -1.5), (-r, 0.0))
+            bd.make_face()
+        return sk.sketch.faces()[0]
+
+    # Drop origin 0.02 mm below the underside datum so the arc meets the floor at ~12° (no 0° tangency sliver).
+    z_off = 0.02
+
+    # Segment A: grille lower-sill bottom-rear edge (X=-1.0..337.5, trimmed at 45° corner miter).
+    pts_sill = []
+    for i in range(23):
+        x = -1.0 + (337.5 - (-1.0)) * i / 22.0
+        p = bow_profile_at(bow, x, top_d, bot_d, coeffs)
+        pts_sill.append(bd.Vector(x, p["y_front_lower"] + p["bot_depth"], p["z_bot"] - z_off))
+    secs_a = []
+    for i, pt in enumerate(pts_sill):
+        t = pts_sill[min(i + 1, len(pts_sill) - 1)] - pts_sill[max(i - 1, 0)]
+        t_xy = bd.Vector(t.X, t.Y, 0.0).normalized()
+        secs_a.append(_sec(pt, bd.Vector(-t_xy.Y, t_xy.X, 0.0), radius, 0.50, radius + 0.50))
+    cut_sill = bd.loft(secs_a, ruled=False).solids()[0]
+
+    # Segment B: unified cheek_r inboard -> R=3.5 corner -> cheek rear -> lower_lip_relief (X=334.5..381.5).
+    xc = 334.506
+    p_c = bow_profile_at(bow, xc, top_d, bot_d, coeffs)
+    yc, zc = p_c["y_front_lower"] + p_c["bot_depth"], p_c["z_bot"] - z_off
+    st_b = [
+        (bd.Vector(xc, yc - 3.0, zc), 0.0, 1.0, radius, 0.50, radius + 0.50),
+        (bd.Vector(xc, yc, zc), 0.0, 1.0, radius, 0.50, radius + 0.50),
+        (bd.Vector(xc, -2.200, zc), 0.0, 1.0, radius, 0.50, radius + 0.50),
+        (bd.Vector(xc, 1.020, zc), 0.0, 1.0, radius, 0.50, radius + 0.50),
+    ]
+    cx_out, cy_out, r_out = xc + 3.500, 1.020, 3.500
+    for deg in (157.5, 135.0, 112.5, 90.0):
+        rad = math.radians(deg)
+        x = cx_out + r_out * math.cos(rad)
+        y = cy_out + r_out * math.sin(rad)
+        st_b.append((bd.Vector(x, y, underside_z_at(x) - z_off), math.sin(rad), -math.cos(rad), radius, 0.50, radius + 0.50))
+    st_b.append((bd.Vector(342.0, 4.534, underside_z_at(342.0) - z_off), 1.0, 0.0, radius, 0.50, radius + 0.50))
+    for x, y_rear, _b, r, (tx, ty) in _LOWER_LIP_STATIONS:
+        z = underside_z_at(x) - z_off
+        r_use = max(radius, r) if x <= 347.0 else r
+        if x <= 344.0:
+            fx, th = 0.50, radius + 0.50
+        elif x < 345.5:
+            w = (x - 344.0) / 1.5
+            fx = 0.50 * (1.0 - w)
+            th = (radius + 0.50) + w * ((-67.5 - z) - (radius + 0.50))
+        else:
+            fx, th = 0.0, -67.5 - z
+        st_b.append((bd.Vector(x, y_rear, z), tx, ty, r_use, fx, th))
+
+    secs_b = []
+    for pt, tx, ty, r, fx, th in st_b:
+        t_xy = bd.Vector(tx, ty, 0.0).normalized()
+        secs_b.append(_sec(pt, bd.Vector(-t_xy.Y, t_xy.X, 0.0), r, fx, th))
+    cut_cheek = bd.loft(secs_b, ruled=False).solids()[0]
+
+    pln45 = bd.Plane(origin=(xc, yc, zc), x_dir=bd.Vector(1, 1, 0).normalized(), z_dir=bd.Vector(0, 0, 1))
+    local_crn = bd.Box(20.0, 20.0, 20.0).translate((xc, yc, zc))
+    box_pos = (pln45 * bd.Box(30.0, 30.0, 30.0, align=(bd.Align.MIN, bd.Align.CENTER, bd.Align.CENTER))) & local_crn
+    box_neg = (pln45 * bd.Box(30.0, 30.0, 30.0, align=(bd.Align.MAX, bd.Align.CENTER, bd.Align.CENTER))) & local_crn
+    return ((cut_sill - box_pos).solids()[0] + (cut_cheek - box_neg).solids()[0]).solids()[0]

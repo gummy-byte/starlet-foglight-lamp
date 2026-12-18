@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import math
+
 import build123d as bd
 from cad.build123d import memo
+
+from lib.rear import underside_z_at
 
 
 def outer_fascia_pre_trim_right() -> bd.Solid:
@@ -120,19 +124,21 @@ def build_grille_cheek_close_half(side: float = 1.0) -> bd.Solid:
     # with zero coplanar front-face overlap.
     # Stays strictly outboard of M6 stud bores (cut_stud_u at X=337.2, cut_stud_l at X=326.5) above Z=-31.
     stations = [
-        (-71.90, 334.5, -37.38, 0.068,  4.5),
-        (-66.00, 335.0, -39.08, 0.070,  4.5),
-        (-60.00, 335.3, -40.82, 0.072,  4.6),
-        (-55.20, 335.8, -42.20, 0.079,  4.9),
-        (-51.00, 336.2, -43.35, 0.078,  5.4),
-        (-45.50, 336.9, -44.65, 0.076,  6.4),
-        (-38.00, 338.0, -45.50, 0.068,  9.2),
-        (-26.00, 341.8, -44.50, 0.068, 14.5),
-        (-12.00, 343.6, -40.00, 0.074, 18.8),
-        (2.00,   344.2, -33.50, 0.078, 19.5),
-        (16.00,  344.6, -25.50, 0.080, 19.5),
-        (28.00,  344.9, -20.50, 0.092, 19.5),
-        (38.00,  345.0, -17.80, 0.114, 19.5),
+        (-72.25, 334.5, -37.289, 0.068,  4.5),
+        (-69.50, 334.7, -38.007, 0.068,  4.5),
+        (-66.00, 335.0, -38.921, 0.068,  4.5),
+        (-64.00, 335.1, -39.450, 0.069,  4.55),
+        (-60.00, 335.3, -40.750, 0.075,  4.6),
+        (-55.20, 335.8, -42.200, 0.079,  4.9),
+        (-51.00, 336.2, -43.350, 0.078,  5.4),
+        (-45.50, 336.9, -44.650, 0.076,  6.4),
+        (-38.00, 338.0, -45.500, 0.068,  9.2),
+        (-26.00, 341.8, -44.500, 0.068, 19.6),
+        (-12.00, 343.6, -40.000, 0.074, 19.8),
+        (2.00,   344.2, -33.500, 0.078, 20.0),
+        (16.00,  344.6, -25.500, 0.080, 20.0),
+        (28.00,  344.9, -20.500, 0.092, 20.0),
+        (38.00,  345.0, -17.800, 0.114, 20.0),
     ]
     secs = []
     for z, xi, y356, slope, yr in stations:
@@ -141,7 +147,8 @@ def build_grille_cheek_close_half(side: float = 1.0) -> bd.Solid:
         xo_back = 360.5
         y_fi = y356 - slope * (xo_join - xi) - 0.01
         y_join = y356 - 0.01
-        y_tuck = y356 + slope * (xo_tuck - xo_join) + 0.15
+        # Keep the internal overlap tongue strictly behind sill/shroud front faces.
+        y_tuck = y356 + slope * (xo_tuck - xo_join) + 0.50
         pts = [
             (xi, yr),
             (xi, y_fi),
@@ -154,25 +161,53 @@ def build_grille_cheek_close_half(side: float = 1.0) -> bd.Solid:
                 bd.Polyline(*pts, close=True)
             bd.make_face()
             bd.fillet(min(sk.vertices(), key=lambda v: (v.X - xi) ** 2 + (v.Y - y_fi) ** 2), radius=6.5)
-            bd.fillet(min(sk.vertices(), key=lambda v: (v.X - xi) ** 2 + (v.Y - yr) ** 2), radius=3.5)
+            r_rear = 3.5 if z < -40.0 else (2.75 if z < -30.0 else 2.0)
+            bd.fillet(min(sk.vertices(), key=lambda v: (v.X - xi) ** 2 + (v.Y - yr) ** 2), radius=r_rear)
         secs.append(sk.sketch.faces()[0])
 
     solids = bd.loft(secs, ruled=False).solids()
     assert len(solids) == 1 and solids[0].is_valid, "Failed to loft grille cheek close"
     solid = solids[0]
-    bot_front = [
-        e for e in solid.edges()
-        if abs(e.center().Z - (-71.90)) < 0.25 and e.center().Y < -30.0
-    ]
-    if bot_front:
-        for r in (3.0, 2.5, 2.0):
-            try:
-                f = solid.fillet(r, bot_front)
-                if f.is_valid and len(f.solids()) == 1:
-                    solid = f.solids()[0]
-                    break
-            except Exception:
-                continue
+
+    # Round only the exposed front-bottom bullnose (Y < -35) matching lower_lamp_sill's exact
+    # slope (-5.72/21.90) and Z_bot=-71.900 at X=356 (0.03 mm below underside_level_cut so the
+    # cut intersects cleanly without waviness or an X=356 step).
+    slope_front = -5.72 / 21.90
+    hyp = math.hypot(1.0, slope_front)
+    nx, nz = 1.0 / hyp, -slope_front / hyp
+    ang_wall = math.degrees(math.atan2(-nz, -nx))
+    if ang_wall < 0:
+        ang_wall += 360.0
+    arc_deg = ang_wall - 270.0
+    if arc_deg > 0:
+        arc_deg -= 360.0
+
+    front_secs = []
+    # Constant X slope (no X=356 kink) and smooth underside tracking prevent spline waviness,
+    # while flaring the upper escape forward (-Y) avoids shaving a facet into cheek above zt.
+    for x, r_f in ((334.0, 2.8), (338.0, 3.0), (342.5, 3.0), (347.0, 3.0), (351.5, 3.0), (356.0, 3.0), (360.0, 3.0)):
+        z0 = underside_z_at(x) - 0.025
+        yf = -37.38 - 0.068 * (356.0 - x) + slope_front * (z0 - (-71.900)) - 0.01
+        yc = yf + r_f * (slope_front + hyp)
+        zc = z0 + r_f
+        yt = yc - r_f * nx
+        zt = zc - r_f * nz
+        pln = bd.Plane.YZ.offset(x)
+        with bd.BuildSketch(pln) as sk_f:
+            with bd.BuildLine():
+                bd.CenterArc((yc, zc), r_f, 270.0, arc_deg)
+                bd.Polyline(
+                    (yt, zt),
+                    (yt - 2.0, zt + 3.0),
+                    (yf - 8.0, zt + 3.0),
+                    (yf - 8.0, z0 - 2.0),
+                    (yc, z0 - 2.0),
+                    (yc, z0),
+                )
+            bd.make_face()
+        front_secs.append(sk_f.sketch.faces()[0])
+    front_bull = bd.loft(front_secs, ruled=False).solids()[0]
+    solid = (solid - front_bull).solids()[0]
     return solid
 
 

@@ -33,7 +33,9 @@ from lib.rear import (
     build_rear_cheek_hollow_cutter_half,
     build_rear_shelf_blend_half,
     rear_panel_finish,
-    lower_lip_relief,
+    lower_lip_bridge,
+    underside_level_cut,
+    bottom_rear_fillet_half,
     build_rear_support_ribs_half,
 )
 
@@ -450,12 +452,304 @@ def upper_cheek_transition():
     return fill, bd.fillet(end, radius=23).solids()[0]
 
 
+@memo
+def lower_grille_rear_trim_half(bot_d: float) -> bd.Solid:
+    """Trim the rear of the lower vertical ribs and middle fin flush with the lower sill bow."""
+    bow = load_bow_table()
+    coeffs = fit_bow_curves(bow)
+    xs = [-1.0, 0.0, 70.0, 140.0, 210.0, 280.0, 358.0]
+    secs = []
+    for x in xs:
+        prof = bow_profile_at(bow, abs(x), bot_d_base=bot_d, coeffs=coeffs)
+        y_cut = prof["y_front_lower"] + prof["bot_depth"]
+        y_back = prof["y_front_lower"] + 46.0
+        pln = bd.Plane.YZ.offset(x)
+        pts = [(y_cut, -75.0), (y_back, -75.0), (y_back, -35.51), (y_cut, -35.51)]
+        pts3 = [pln.from_local_coords(p) for p in pts]
+        secs.append(bd.Face(bd.Wire([bd.Line(pts3[i], pts3[(i + 1) % 4]) for i in range(4)])))
+    return bd.loft(secs, ruled=False).solids()[0]
+
+
+@memo
+def lower_grille_front_trim_half(setback: float) -> bd.Solid:
+    """Recess all vertical lower-grille ribs 2.25 mm behind the horizontal fin noses (OEM Starlet style)."""
+    bow = load_bow_table()
+    coeffs = fit_bow_curves(bow)
+    xs = [-1.0, 0.0, 70.0, 140.0, 210.0, 280.0, 358.0]
+    secs = []
+    for x in xs:
+        prof = bow_profile_at(bow, abs(x), coeffs=coeffs)
+        y_fl = prof["y_front_lower"]
+        y_far = y_fl - 20.0
+        pln = bd.Plane.YZ.offset(x)
+        # Cut cleanly past mid_fin's bullnose (y_fl + 2.25) from bottom sill to Z=-53.5,
+        # then slope smoothly back under upper_floor (y_fl + setback + 2.25).
+        # finish_grille_bucket_half then re-fuses a pristine unbroken mid_fin bullnose.
+        pts = [
+            (y_far, -76.0),
+            (y_fl + 2.25, -76.0),
+            (y_fl + 2.25, -53.50),
+            (y_fl + setback + 2.25, -35.52),
+            (y_fl + setback - 0.25, -33.20),
+            (y_far, -33.20),
+        ]
+        pts3 = [pln.from_local_coords(p) for p in pts]
+        secs.append(bd.Face(bd.Wire([bd.Line(pts3[i], pts3[(i + 1) % len(pts3)]) for i in range(len(pts3))])))
+    return bd.loft(secs, ruled=False).solids()[0]
+
+
+def _edge_adjacent_faces(solid: bd.Solid) -> dict[tuple[float, float, float, float], list[bd.Face]]:
+    """Map each edge signature (center + length) to its adjacent faces for strict sharp-edge filtering."""
+    adj: dict[tuple[float, float, float, float], list[bd.Face]] = {}
+    for f in solid.faces():
+        for e in f.edges():
+            c = e.center()
+            key = (round(c.X, 3), round(c.Y, 3), round(c.Z, 3), round(e.length, 3))
+            adj.setdefault(key, []).append(f)
+    return adj
+
+
+def _edge_normals(adj: dict, e: bd.Edge) -> tuple[bd.Vector, bd.Vector] | None:
+    """Return unit normals of the two adjacent faces at edge center, or None if not a 2-face edge."""
+    c = e.center()
+    key = (round(c.X, 3), round(c.Y, 3), round(c.Z, 3), round(e.length, 3))
+    faces = adj.get(key)
+    if not faces or len(faces) != 2:
+        return None
+    try:
+        return faces[0].normal_at(c), faces[1].normal_at(c)
+    except Exception:
+        return None
+
+
+@memo
+def finish_grille_bucket_half(
+    wall: float,
+    bot_d: float,
+    divider_w: float,
+    rib_w: float,
+    m6_d: float,
+    setback: float,
+    grille_r: float,
+    rib_r: float,
+) -> bd.Solid:
+    """Trim the lower grille ribs/fin flush at both front and rear and add front/rear edge fillets."""
+    bow = load_bow_table()
+    coeffs = fit_bow_curves(bow)
+    grille_half = build_grille_bucket_half(wall, divider_w, rib_w, m6_d, setback, grille_r, rib_r)
+
+    # Level the G3 outer jamb face from X=78.5 back to X=78.0 (flush with the upper shoulder)
+    # while preserving grille_wall's R=1.8 mm inner/outer corner fillets and tangent R=4.0 mm G3 corners.
+    with bd.BuildSketch(bd.Plane.XY) as sk_jamb:
+        with bd.BuildLine():
+            bd.Polyline(
+                (74.0, 15.0),
+                (78.0, 15.0),
+                (78.0, -3.5),
+                (82.0, -3.5),
+                (82.0, 20.0),
+                (74.0, 20.0),
+                close=True,
+            )
+        bd.make_face()
+        v_j_outer = min(sk_jamb.vertices(), key=lambda v: (v.X - 78.0) ** 2 + (v.Y - (-3.5)) ** 2)
+        v_j_inner = min(sk_jamb.vertices(), key=lambda v: (v.X - 78.0) ** 2 + (v.Y - 15.0) ** 2)
+        bd.fillet([v_j_outer, v_j_inner], radius=1.8)
+    jamb_stock = bd.extrude(sk_jamb.sketch, amount=67.5).translate((0.0, 0.0, -30.5))
+
+    hw = divider_w / 2.0
+    with bd.BuildSketch(bd.Plane.XZ) as sk_g3_clean:
+        bd.Rectangle(78.0 - (hw + 0.5), 56.0, align=(bd.Align.MIN, bd.Align.MIN))
+        bd.fillet(sk_g3_clean.vertices(), radius=4.0)
+    cut_g3_clean = bd.extrude(sk_g3_clean.sketch.translate((hw + 0.5, 0.0, -25.0)), amount=60.0, both=True)
+    jamb_patch = jamb_stock - cut_g3_clean
+    grille_half = (grille_half + jamb_patch).solids()[0]
+
+    grille_half = (
+        grille_half
+        - lower_grille_rear_trim_half(bot_d)
+        - lower_grille_front_trim_half(setback)
+    ).solids()[0]
+
+    # Restore a 100% unbroken bullnose mid_fin leading edge across all vertical ribs
+    # before filleting the recessed upper/lower vertical rib front edges.
+    shelf_xs = [0.0, 70.0, 140.0, 210.0, 280.0, 354.0]
+    clean_mid_fin = _bullnose_loft(
+        shelf_xs,
+        lambda x: bow_profile_at(bow, x, coeffs=coeffs)["y_front_lower"],
+        -58.0,
+        -53.5,
+        lambda x: bow_profile_at(bow, x, coeffs=coeffs)["y_front_lower"] + 5.0,
+    )
+    grille_half = (grille_half + clean_mid_fin).solids()[0]
+
+    # 1a. Fillet upper sloped front rib edges (R = 1.5 mm, matching lower rib front rounding).
+    adj = _edge_adjacent_faces(grille_half)
+    upper_front_edges = []
+    for e in grille_half.edges():
+        c = e.center()
+        if c.X > 0.5 and -53.0 < c.Z < -36.0 and e.length > 2.0:
+            ns = _edge_normals(adj, e)
+            if ns and abs(ns[0].dot(ns[1])) < 0.85:
+                if any(abs(n.X) > 0.95 for n in ns) and any(n.Y < -0.5 for n in ns):
+                    upper_front_edges.append(e)
+    n_before = len(grille_half.faces())
+    grille_half = _safe_fillet(grille_half, 1.5, upper_front_edges)
+    assert len(grille_half.faces()) > n_before, f"upper_front_edges fillet did not apply (edges={len(upper_front_edges)})"
+
+    # 1b. Fillet lower front rib edges on all ribs (R = 1.5 mm, matching upper sloped front fillets).
+    adj = _edge_adjacent_faces(grille_half)
+    lower_front_edges = []
+    for e in grille_half.edges():
+        c = e.center()
+        if c.X > 0.5 and -70.0 < c.Z < -58.2 and e.length > 2.0:
+            ns = _edge_normals(adj, e)
+            if ns and abs(ns[0].dot(ns[1])) < 0.85:
+                if any(abs(n.X) > 0.95 for n in ns) and any(n.Y < -0.5 for n in ns):
+                    lower_front_edges.append(e)
+    n_before = len(grille_half.faces())
+    grille_half = _safe_fillet(grille_half, 1.5, lower_front_edges)
+    assert len(grille_half.faces()) > n_before, f"lower_front_edges fillet did not apply (edges={len(lower_front_edges)})"
+
+    # 2. Fillet only the sharp rear edges on the vertical ribs and middle horizontal fin.
+    adj = _edge_adjacent_faces(grille_half)
+    rear_edges = []
+    for e in grille_half.edges():
+        c = e.center()
+        if c.X > 0.5 and -70.5 < c.Z < -36.0 and e.length > 2.0:
+            prof = bow_profile_at(bow, c.X, bot_d_base=bot_d, coeffs=coeffs)
+            y_rear = prof["y_front_lower"] + prof["bot_depth"]
+            if abs(c.Y - y_rear) < 0.8:
+                ns = _edge_normals(adj, e)
+                if ns and abs(ns[0].dot(ns[1])) < 0.85:
+                    has_rear_cut = any(n.Y > 0.85 for n in ns)
+                    has_rib_or_fin = any(abs(n.X) > 0.95 or abs(n.Z) > 0.95 for n in ns)
+                    if has_rear_cut and has_rib_or_fin:
+                        rear_edges.append(e)
+    grille_half = _safe_fillet(grille_half, 1.0, rear_edges)
+    return grille_half
+
+
+def _wall_x_at(solid: bd.Solid, y: float, z: float, x_min: float = 325.0, x_max: float = 362.0, fallback: float = 348.0) -> float:
+    """Return the exact inboard +X surface coordinate of solid along a horizontal ray at (y, z)."""
+    ray = bd.Edge.make_line((x_min, y, z), (x_max, y, z))
+    hit = solid & ray
+    if hit is None:
+        return fallback
+    vs = hit.vertices()
+    if not vs:
+        return fallback
+    return min(v.X for v in vs)
+
+
+def _tangent_cove_face(
+    pln: bd.Plane,
+    u0: float,
+    v0: float,
+    u1: float,
+    v1: float,
+    r: float,
+    anchor_u: float = 5.5,
+    anchor_v: float = 1.8,
+) -> bd.Face:
+    """Build a 2D concave fillet face of exact radius r tangent to v=0 and the line (u0,v0)->(u1,v1)."""
+    du, dv = u1 - u0, v1 - v0
+    seg_len = math.hypot(du, dv)
+    n2_u, n2_v = -dv / seg_len, du / seg_len
+    u_corner = u0 - v0 * (du / dv)
+    s = r * (1.0 - n2_v) * seg_len / dv
+    cu = u_corner + r * n2_u + s * (du / seg_len)
+    cv = r
+    p1 = (cu, 0.0)
+    p2 = (cu - r * n2_u, cv - r * n2_v)
+    bu, bv = -n2_u, -(1.0 + n2_v)
+    bl = math.hypot(bu, bv)
+    pm = (cu + r * bu / bl, cv + r * bv / bl)
+    u_out = max(u_corner, p2[0]) + anchor_u
+    with bd.BuildSketch(pln) as sk:
+        with bd.BuildLine():
+            bd.Polyline(p1, (p1[0], -anchor_v), (u_out, -anchor_v), (u_out, p2[1]), p2)
+            bd.ThreePointArc(p2, pm, p1)
+        bd.make_face()
+    return sk.sketch.faces()[0]
+
+
+@memo
+def grille_with_cheek_half(
+    wall: float,
+    bot_d: float,
+    divider_w: float,
+    rib_w: float,
+    m6_d: float,
+    setback: float,
+    grille_r: float,
+    rib_r: float,
+) -> bd.Solid:
+    """Fuse +X grille bucket with cheek close and add uniform surface-matched R=2.0 mm concave coves."""
+    grille_half = finish_grille_bucket_half(
+        wall, bot_d, divider_w, rib_w, m6_d, setback, grille_r, rib_r
+    )
+    cheek_r = build_grille_cheek_close_half(1.0)
+    combined = (grille_half + cheek_r).solids()[0]
+    r = 2.0
+
+    # 1. Top upper_shelf underside seam (Z = 37.0): uniform R=2.0 mm following exact cheek_r X(Y).
+    secs_top = []
+    for y in (-16.0, -14.5, -13.0, -11.5, -9.0, -4.0, 2.0, 10.0, 15.5, 18.5):
+        yq = min(y, 10.0)
+        u0 = _wall_x_at(cheek_r, yq, 36.85) + 0.03
+        u1 = _wall_x_at(cheek_r, yq, 35.0) + 0.03
+        z_top = 37.0 if y >= -14.5 else 37.0 + 0.6 * ((-14.5 - y) / 1.5)
+        pln = bd.Plane(origin=(0.0, y, z_top), x_dir=(1.0, 0.0, 0.0), z_dir=(0.0, 1.0, 0.0))
+        secs_top.append(_tangent_cove_face(pln, u0, 0.15, u1, 2.0, r))
+    cove_top = bd.loft(secs_top, ruled=True).solids()[0]
+
+    # 2. Rear vertical grille_wall seam (Y = 17.5, Z = -21.0 .. 37.5): uniform R=2.0 mm along flat cheek side wall.
+    secs_rear = []
+    rear_zs = [-21.0 + i * (58.5 / 16.0) for i in range(17)]
+    for z in rear_zs:
+        xw = _wall_x_at(cheek_r, 10.0, z) + 0.05
+        pln = bd.Plane(origin=(0.0, 17.55, z), x_dir=(1.0, 0.0, 0.0), z_dir=(0.0, 0.0, -1.0))
+        secs_rear.append(_tangent_cove_face(pln, xw, 0.15, xw, 2.0, r))
+    cove_rear = bd.loft(secs_rear, ruled=True).solids()[0]
+    assert cove_rear.volume > 50.0, f"cove_rear collapsed: vol={cove_rear.volume}"
+
+    # 3. Continuous lower_step perimeter cove: top (Z=-20.5, Y=18.5..4.5) -> R=1.5 mm front-top arc -> front (Y=3.0, Z=-22.0..-31.0).
+    step_pts = [(y, -20.5, 0.0, 1.0) for y in (18.5, 15.5, 12.0, 8.5, 6.0, 4.5)]
+    for deg in range(100, 180, 10):
+        rad = math.radians(deg)
+        ny, nz = math.cos(rad), math.sin(rad)
+        step_pts.append((4.5 + 1.5 * ny, -22.0 + 1.5 * nz, ny, nz))
+    for z in (-22.0, -24.5, -27.5, -31.0):
+        step_pts.append((3.0, z, -1.0, 0.0))
+
+    secs_step = []
+    for yp, zp, ny, nz in step_pts:
+        yq0 = min(yp + 0.15 * ny, 10.0) if nz > 0.9 else yp + 0.15 * ny
+        yq1 = min(yp + 2.0 * ny, 10.0) if nz > 0.9 else yp + 2.0 * ny
+        u0 = _wall_x_at(cheek_r, yq0, zp + 0.15 * nz) + 0.03
+        u1 = _wall_x_at(cheek_r, yq1, zp + 2.0 * nz) + 0.03
+        pln = bd.Plane(origin=(0.0, yp, zp), x_dir=(1.0, 0.0, 0.0), z_dir=(0.0, -nz, ny))
+        secs_step.append(_tangent_cove_face(pln, u0, 0.15, u1, 2.0, r, anchor_v=1.2))
+    cove_step = bd.loft(secs_step, ruled=True).solids()[0]
+
+    for name, cove in (("cove_top", cove_top), ("cove_rear", cove_rear), ("cove_step", cove_step)):
+        prev_vol = combined.volume
+        solids = (combined + cove).solids()
+        assert len(solids) == 1 and solids[0].volume > prev_vol + 5.0, (
+            f"{name} fuse failed: n={len(solids)}, prev={prev_vol:.1f}"
+        )
+        combined = solids[0]
+    assert combined.is_valid, "grille_with_cheek_half failed validity after cove fusion"
+    return combined
+
+
 @model
 def starlet_frame_master():
     """Phase 2C continuous full-span parametric B-Rep master of the Starlet foglight frame."""
     outer_full = build_outer_frame_full(WALL_THICKNESS, TOP_RAIL_DEPTH, BOT_SILL_DEPTH, BEZEL_FILLET)
-    grille_half = build_grille_bucket_half(
-        WALL_THICKNESS, CENTER_DIVIDER_W, LOWER_RIB_W, M6_BORE_D, UPPER_GRILLE_SETBACK, GRILLE_FILLET, RIB_FILLET
+    grille_half = grille_with_cheek_half(
+        WALL_THICKNESS, BOT_SILL_DEPTH, CENTER_DIVIDER_W, LOWER_RIB_W, M6_BORE_D, UPPER_GRILLE_SETBACK, GRILLE_FILLET, RIB_FILLET
     )
     top_tabs_half = build_top_tabs_half(TAB_THICKNESS, INNER_TAB_BORE_D)
     lower_brackets_half = build_lower_brackets_half()
@@ -464,10 +758,9 @@ def starlet_frame_master():
     sym_feats_r = top_tabs_half + lower_brackets_half
     sym_feats_l = [bd.mirror(f, bd.Plane.YZ) for f in sym_feats_r]
 
-    full = outer_full + grille_half + grille_left
-    cheek_r = build_grille_cheek_close_half(1.0)
-    cheek_l = build_grille_cheek_close_half(-1.0)
-    for feat in [cheek_r, cheek_l] + sym_feats_r + sym_feats_l + build_center_asymmetric_tabs(TAB_THICKNESS):
+    center_up_tab, center_lo_tab = build_center_asymmetric_tabs(TAB_THICKNESS)
+    full = (outer_full + grille_half + grille_left).solids()[0]
+    for feat in sym_feats_r + sym_feats_l + [center_up_tab]:
         full = full + feat
 
     # Smooth rear upper-shelf to grille-wall transition across full center & outer grille (R=3.5..4.0 mm fillets + flush M6 strip).
@@ -493,14 +786,17 @@ def starlet_frame_master():
     # Trim the continuous inner wall to one arched ceiling before cutting.
     hollow_r = (hollow_r - cheek_roof_trim()) + brow_skin_trim()
     hollow_l = bd.mirror(hollow_r, bd.Plane.YZ)
-    # Extend only the thin floor. The pocket and the underside roll
-    # cut the same blank so the lip stays open through to the jamb.
-    lip_stock = bd.Box(27, 8, 4.6).translate((365.5, -1.15, -69.99))
+    # Extend only the thin floor with a contoured bridge matching cheek_r -> sill.
+    lip_stock = lower_lip_bridge()
     full = full + lip_stock + bd.mirror(lip_stock, bd.Plane.YZ)
     full = full - [hollow_r, hollow_l]
     full = full - [edge_trim, bd.mirror(edge_trim, bd.Plane.YZ)]
-    lip = lower_lip_relief()
-    full = full - [lip, bd.mirror(lip, bd.Plane.YZ)]
+    under_cut = underside_level_cut()
+    full = full - [under_cut, bd.mirror(under_cut, bd.Plane.YZ)]
+    bot_fillet = bottom_rear_fillet_half(TOP_RAIL_DEPTH, BOT_SILL_DEPTH, 0.80)
+    full = full - bot_fillet
+    full = full - bd.mirror(bot_fillet, bd.Plane.YZ)
+    full = full + center_lo_tab
     extension = flush_cheek_stock() - hollow_r
     extension = extension - lamp_opening_cutter_right()
     full = full + extension + bd.mirror(extension, bd.Plane.YZ)
@@ -510,7 +806,10 @@ def starlet_frame_master():
     pockets = lamp_rail_pockets() + upper_corner_pockets()
     full = full - pockets - [bd.mirror(p, bd.Plane.YZ) for p in pockets]
     full_solids = full.solids()
-    assert len(full_solids) == 1, f"Expected 1 solid after full fuse, got {len(full_solids)}"
+    assert len(full_solids) == 1, (
+        f"Expected 1 solid after full fuse, got {len(full_solids)}: "
+        + str([(round(s.volume, 3), tuple(s.bounding_box().min), tuple(s.bounding_box().max)) for s in full_solids])
+    )
     part = full_solids[0]
     assert part.is_valid, "Phase 2C solid failed OCCT validity check"
     part.label = "starlet_foglight_frame"

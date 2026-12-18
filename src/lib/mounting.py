@@ -5,6 +5,8 @@ from __future__ import annotations
 import build123d as bd
 from cad.build123d import memo
 
+from lib.datums import z_bot_at, z_top_at
+
 
 def _safe_fillet(solid: bd.Solid, radius: float, edges: list) -> bd.Solid:
     """Apply a targeted fillet and keep the original solid if OCCT rejects any edge."""
@@ -69,14 +71,28 @@ def _gusset_yz(x_center: float, thickness: float, pts_yz: list[tuple[float, floa
 
 @memo
 def _top_rail_conformal_slab(tab_t: float) -> bd.Solid:
-    """Loft a conformal curved slab matching z_arch(x) = 82.0 + 6.0 * (x / 640)^2 across [-720, +720]."""
+    """Loft a conformal curved slab matching z_arch(x) = z_top_at(x) - 0.02 across [-720, +720]."""
     xs = [-720.0 + 80.0 * i for i in range(19)]
     secs = []
     for x in xs:
-        z_top = 82.0 + 6.0 * (x / 640.0) ** 2 - 0.02
+        z_top = z_top_at(x) - 0.02
         z_bot = z_top - tab_t
         pln = bd.Plane.YZ.offset(x)
         pts = [(-35.0, z_bot), (105.0, z_bot), (105.0, z_top), (-35.0, z_top)]
+        pts3 = [pln.from_local_coords((y, z)) for (y, z) in pts]
+        secs.append(bd.Face(bd.Wire([bd.Line(pts3[i], pts3[(i + 1) % 4]) for i in range(4)])))
+    return bd.loft(secs, ruled=False)
+
+
+def _bot_sill_conformal_slab(tab_t: float = 3.5, wall: float = 5.0) -> bd.Solid:
+    """Loft a conformal curved slab matching the lower sill top surface z_bot_at(x) + wall - 0.02."""
+    xs = [-60.0 + 15.0 * i for i in range(9)]
+    secs = []
+    for x in xs:
+        z_top = z_bot_at(x) + wall - 0.02
+        z_bot = z_top - tab_t
+        pln = bd.Plane.YZ.offset(x)
+        pts = [(-30.0, z_bot), (45.0, z_bot), (45.0, z_top), (-30.0, z_top)]
         pts3 = [pln.from_local_coords((y, z)) for (y, z) in pts]
         secs.append(bd.Face(bd.Wire([bd.Line(pts3[i], pts3[(i + 1) % 4]) for i in range(4)])))
     return bd.loft(secs, ruled=False)
@@ -206,7 +222,7 @@ def build_center_asymmetric_tabs(tab_t: float) -> list[bd.Solid]:
     up_gusset = _gusset_yz(-22.5, 34.0, [(-6.0, 76.0), (20.0, z_gusset_top), (-6.0, z_gusset_top)])
     up_full = (up_tab + up_gusset).solids()[0]
 
-    # 2. Center lower rear mounting lug
+    # 2. Center lower rear mounting lug (conformal to lower sill top surface z_bot_at(x) + 5.0)
     lo_pts = [
         (-6.0, -24.0),
         (14.5, -24.0),
@@ -215,15 +231,17 @@ def build_center_asymmetric_tabs(tab_t: float) -> list[bd.Solid]:
         (-2.0, 35.8),
         (-3.5, -4.0),
     ]
-    lo_plate = _extruded_xy_poly(lo_pts, -73.0, -69.5, root_indices=[2, 5], root_r=6.0, tip_r=3.5)
-    lo_rib = _gusset_yz(3.5, 3.2, [(-22.0, -81.8), (30.0, -73.0), (-22.0, -72.5)])
+    lo_slab = _bot_sill_conformal_slab(3.5)
+    lo_prism = _extruded_xy_poly(lo_pts, -76.0, -67.0, root_indices=[2, 5], root_r=6.0, tip_r=3.5)
+    lo_plate = (lo_prism & lo_slab).solids()[0]
+    lo_rib = _gusset_yz(3.5, 3.2, [(-22.0, -81.8), (30.0, -73.12), (-22.0, -72.62)])
     lo_full = (lo_plate + lo_rib).solids()[0]
     lo_gusset_edges = [
         e for e in lo_full.edges()
-        if abs(e.center().Z - (-73.0)) < 0.25 and 0.5 < e.center().X < 6.5 and e.center().Y > -10.0
+        if abs(e.center().Z - (-73.12)) < 0.25 and 0.5 < e.center().X < 6.5 and e.center().Y > -10.0
     ]
     lo_full = _safe_fillet(lo_full, 1.5, lo_gusset_edges)
-    lo_top_edges = [e for e in lo_full.edges() if abs(e.center().Z - (-69.5)) < 0.1 and e.center().Y > -10.0]
+    lo_top_edges = [e for e in lo_full.edges() if abs(e.center().Z - (-69.62)) < 0.1 and e.center().Y > -10.0]
     lo_full = _safe_fillet(lo_full, 0.8, lo_top_edges)
 
     return [up_full, lo_full]

@@ -200,3 +200,130 @@
 
 - Extended both open lower pocket floors into the lamp sill with an R1.8 underside roll. Sampled lip thickness 3.69 mm minimum. Added 4,486 mm³ total. Check support under the longer return during slicing.
 - One valid solid and watertight raw mesh despite the extension cleanup warning. Sampled studs and bracket ends unchanged. Both front projections agree inside the one-cell silhouette boundary at 0.1 mm spacing.
+
+## 2026-12-17 — Phase 2BG (Quick Edit: lower grille rear fin leveling)
+
+- Added `lower_grille_rear_trim_half(BOT_SILL_DEPTH)` in `src/frame_master.py` to trim the rear faces of all 7 vertical lower-grille ribs (`X = 0, ±83.65, ±167.30, ±250.95`) and the middle horizontal fin flush with the lower sill's rear bow curve (`y_front_lower + bot_depth`), eliminating the `3.0–5.15 mm` protruding rib tails and bottom step notches behind the lower sill.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,779,527 mm³`, `1.904 kg` ASA, `-15,719 mm³` / `-17 g` vs Phase 2BF) and watertight raw STL (`tmp/phase2bg_check.stl`). Sampled rib-to-sill rear alignment is within `0.005 mm` across all stations (`-0.0049` to `0.0000 mm`).
+- Inspected matched Quick Edit solid and shaded renders (`docs/renders/phase2bg_qe_vertical_fin_solid.png`, `docs/renders/phase2bg_qe_vertical_fin_shaded.png`) and verified 100k-sample Scan → CAD deviation (`1.950 mm` median, `3.410 mm` p90, `4.396 mm` p95; lower grille fins/sill median `1.647 mm`).
+
+## 2026-12-17 — Phase 2BH (Quick Edit #36: front rib leveling + front/rear & sill fillets)
+
+- Added `lower_grille_front_trim_half(UPPER_GRILLE_SETBACK)`, `finish_grille_bucket_half`, and `build_lower_rib_sill_blends` in `src/frame_master.py`:
+  - Sloped the upper front of all 7 vertical ribs smoothly from the middle fin (`Z = -53.5`) back into the underside of `upper_floor` (`setback + 1.8 mm`), eliminating the protruding top post in front of the upper shelf, and tucked the rib bases cleanly into the lower sill top so the rounded sill nose runs unbroken.
+  - Added strict sharp-edge `R = 1.5 mm` fillets along the sloped front rib edges and `R = 1.0 mm` fillets along the trimmed rear rib and middle-fin edges.
+  - Added explicit `R = 1.5 mm` quarter-circle concave cove blends (`build_lower_rib_sill_blends`) along all 14 bottom sill-to-rib junctions, starting `2.2 mm` behind the rounded sill nose and trimmed flush at the rear.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,775,427 mm³`, `1.900 kg` ASA) and watertight single-body STL (`tmp/phase2bh_check.stl`).
+- Inspected matched front and rear solid/shaded renders (`docs/renders/phase2bh_qe36_{front,rear}_{solid,shaded}.png`) and verified 100k-sample Scan → CAD deviation (`1.949 mm` median, `3.413 mm` p90, `4.398 mm` p95; lower grille fins/sill improved to `1.640 mm` median / `4.824 mm` p90).
+
+## 2026-12-17 — Phase 2BI (Quick Edit #39: uniform rib thickness & exact sill-depth front blend)
+
+- Updated `lower_grille_front_trim_half`, `finish_grille_bucket_half`, and `build_lower_rib_sill_blends` in `src/frame_master.py`:
+  - Matched the lower rib front cut to the bottom sill's actual front nose depth (`y_fl + 0.45..0.55 mm`), eliminating the asymmetric diagonal crease on the lower ribs and giving every rib an exact uniform `6.200 mm` width from top to bottom.
+  - Stepped the single continuous front cutter cleanly around `mid_fin`'s bullnose (`-57.6..-53.9 mm`) and clear of `upper_floor`'s bullnose, then applied `R = 0.55 mm` front corner fillets (retaining the center rib's `R = 1.2 mm` lower bevel for watertightness) and aligned the bottom sill cove blends to start at `y_fl + 2.05 mm`.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,775,542 mm³`, `1.900 kg` ASA), watertight single-body raw STL (`tmp/phase2bi_check.stl`), matched solid/shaded renders (`docs/renders/phase2bi_qe39_{solid,shaded}.png`), and 100k-sample Scan → CAD deviation (`1.944 mm` median, `3.410 mm` p90, `4.396 mm` p95; lower grille fins/sill median `1.642 mm`).
+
+## 2026-12-17 — Phase 2BJ (Quick Edit #40: restored upper sloped rib R=1.5 mm front fillets)
+
+- Removed the `Z = -53.9` step at the base of the upper slope in `lower_grille_front_trim_half` (starting the upper slope cleanly at `(y_fl - 0.05, -53.5)`) and added an explicit face-count assertion on `upper_front_edges` (`R = 1.5 mm`) in `finish_grille_bucket_half` so all 7 vertical ribs now carry smooth `R = 1.5 mm` front fillets across the full sloped upper section.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,775,686 mm³`, `1.900 kg` ASA), matched Quick Edit #40 solid and shaded renders (`docs/renders/phase2bj_qe40_{solid,shaded}.png`), and 100k-sample Scan → CAD deviation (`1.944 mm` median, `3.412 mm` p90, `4.386 mm` p95; lower grille fins/sill `1.646 mm` median / `4.844 mm` p90).
+- Note: `tmp/phase2bj_check.stl` is 1 connected body with 6 non-manifold STL tessellation edges at `X = ±168.92, Z = -53.72..-55.06` where `y_fl - 0.05` grazes `mid_fin`'s bullnose; clear this offset before Phase 4 print export.
+
+## 2026-12-17 — Phase 2BK (Quick Edit #42: removed mid-fin step for continuous lower-to-mid rib alignment)
+
+- Removed the intermediate `Z = -57.6..-56.4` bevel step in `lower_grille_front_trim_half`, running one continuous line from the bottom sill front nose `(y_fl + 0.45, z_bot + 3.0)` straight up to `mid_fin` `(y_fl - 0.12, -53.5)` before sloping back under `upper_floor`.
+- Eliminated both the dark beveled facet beneath `mid_fin` and the 6 non-manifold STL tessellation edges from Phase 2BJ.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,775,873 mm³`, `1.900 kg` ASA), **watertight single-body raw STL** (`tmp/phase2bk_check.stl`, `watertight=True, bodies=1`), matched Quick Edit #42 close-ups (`docs/renders/phase2bk_qe42_{solid,shaded}.png`), and 100k-sample Scan → CAD deviation (`1.951 mm` median, `3.413 mm` p90, `4.386 mm` p95; lower grille fins/sill median `1.652 mm`).
+
+## 2026-12-17 — Phase 2BL (Quick Edit #43: OEM recessed vertical ribs & 100% unbroken mid_fin bullnose)
+
+- Recessed all 7 vertical lower-grille ribs `2.25 mm` behind the horizontal fin noses in `lower_grille_front_trim_half` (`y_fl + 2.25` below `mid_fin`, sloping cleanly to `y_fl + setback + 2.25` under `upper_floor`), restored a pristine unbroken bullnose `mid_fin` leading edge across all vertical ribs in `finish_grille_bucket_half`, and applied verified symmetric `R = 1.5 mm` front fillets on both the upper and lower halves of every rib (with bottom sill cove blends aligned to `y_fl + 3.75`).
+- Completely eliminated the bow-tie/zig-zag intersection pinch where the vertical ribs cross `mid_fin`.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,773,274 mm³`, `1.897 kg` ASA), **100% watertight single-body raw STL** (`tmp/phase2bl_check.stl`, `watertight=True, bodies=1`), matched Quick Edit #43 renders (`docs/renders/phase2bl_qe43_{solid,shaded}.png`), and 100k-sample Scan → CAD deviation (`1.946 mm` median, `3.414 mm` p90, `4.403 mm` p95; lower grille fins/sill improved to `1.640 mm` median / `4.717 mm` p90).
+
+## 2026-12-17 — Phase 2BM (Quick Edit #47: removed staggered bottom sill cove strips)
+
+- Removed `build_lower_rib_sill_blends` from `src/frame_master.py` so all 7 recessed vertical ribs meet the bottom sill top face cleanly without the staggered cove strips.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,772,880 mm³`, `1.897 kg` ASA), **100% watertight single-body raw STL** (`tmp/phase2bm_check.stl`, `watertight=True, bodies=1`), matched Quick Edit #47 renders (`docs/renders/phase2bm_qe47_{solid,shaded}.png`), and 100k-sample Scan → CAD deviation (`1.946 mm` median, `3.414 mm` p90, `4.388 mm` p95; lower grille fins/sill `1.640 mm` median / `4.708 mm` p90).
+
+## 2026-12-17 — Phase 2BN (Quick Edit #48: R=2.0 mm interior grille-to-cheek corner fillets)
+
+- Added `grille_with_cheek_half` in `src/frame_master.py`, fusing `build_grille_cheek_close_half(1.0)` with `finish_grille_bucket_half(...)` and adding 4 explicit `R = 2.0 mm` quarter-circle concave cove solids along the outer grille-to-cheek seams on both `+X` and `-X` sides:
+  - Top `upper_shelf` underside (`Z = 37.0`, feathered cleanly at the front `Y = -11.8`).
+  - Rear vertical `grille_wall` (`Y = 17.5, Z = -21.0..37.5`, clearing `cut_stud_u`).
+  - `lower_step` top (`Z = -20.5`, tapered linearly from `Y = 4.5` past `lower_step`'s `R = 1.5 mm` front fillet) and `lower_step` front (`Y = 3.0, Z = -31.0..-22.0`).
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,772,594 mm³`, `1.897 kg` ASA), **100% watertight single-body raw STL** (`tmp/phase2bn_check.stl`, `watertight=True, bodies=1`), matched Quick Edit #48 renders (`docs/renders/phase2bn_qe48_{solid,shaded}.png`), and 100k-sample Scan → CAD deviation (`1.945 mm` median, `3.415 mm` p90, `4.407 mm` p95; lower grille fins/sill `1.633 mm` median / `4.743 mm` p90).
+
+## 2026-12-17 — Phase 2BO (Quick Edit #49: leveled G3 outer jamb face flush at X = ±78.0 mm)
+
+- Updated `finish_grille_bucket_half` in `src/frame_master.py` to add a unified `jamb_patch` (`X = 74.0..82.0, Y = -3.5..20.0, Z = -30.5..+37.0`) matching `grille_wall`'s `R = 1.8 mm` outer `(78.0, -3.5)` and inner `(78.0, 15.0)` fillets and subtracting `cut_g3_clean` (`X = 4.0..78.0, Z = -25.0..+31.0`, `R = 4.0 mm` corners).
+- Eliminated the `0.5 mm` recessed step on the `G3` outer jamb (`X = ±78.5 mm` → `X = ±78.0 mm`) symmetrically on both sides so the jamb face sits completely flush with the upper shoulder wall from `upper_floor` to `upper_shelf` with continuous inner corner fillets.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,773,765 mm³`, `1.898 kg` ASA), **100% watertight single-body raw STL** (`tmp/phase2bo_check.stl`, `watertight=True, bodies=1`, `vol=1,772,277.7 mm³`), matched Quick Edit #49 renders (`docs/renders/phase2bo_qe49_{solid,shaded}.png`), and 100k-sample Scan → CAD deviation (`1.946 mm` median, `3.404 mm` p90, `4.418 mm` p95; center grille & M6 strip `2.278 mm` median, lower grille fins/sill `1.642 mm` median).
+
+## 2026-12-17 — Phase 2BP (Quick Edit #50: uniform surface-matched R=2.0 mm interior cheek coves)
+
+- Replaced the fixed-`xw` and tapered cove approximations in `grille_with_cheek_half` (`src/frame_master.py`) with exact ray-sampled surface-matched tangent arcs (`_wall_x_at`, `_tangent_cove_face`) queried directly against `cheek_r`:
+  - `cove_top`: uniform `R = 2.0 mm` along `Z = 37.0` following `cheek_r`'s exact `X(Y)` curvature all the way forward into the rolled brow (`Y = -16.0..18.5`), removing the front taper kink.
+  - `cove_rear`: 17-station uniform `R = 2.0 mm` tangent fillet along `Y = 17.5, Z = -21.0..37.5`, eliminating the vertical wobble/pinch.
+  - `cove_step`: single continuous `R = 2.0 mm` perimeter cove wrapping from `lower_step` top (`Z = -20.5, Y = 18.5..4.5`) around the `R = 1.5 mm` front-top corner arc down the vertical front (`Y = 3.0, Z = -22.0..-31.0`), eliminating the corner pinch fin.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,772,300 mm³` STL / `1.898 kg` ASA), **100% watertight single-body raw STL** (`tmp/phase2bp_check.stl`, `watertight=True, bodies=1`), matched Quick Edit #50 solid & shaded renders (`docs/renders/phase2bp_qe50_{top,full}_{solid,shaded}.png`), and 100k-sample Scan → CAD deviation (`1.952 mm` median, `3.432 mm` p90, `4.416 mm` p95; lower grille fins/sill `1.631 mm` median / `4.653 mm` p90).
+
+## 2026-12-17 — Phase 2BQ (Quick Edit #52: fixed bottom-rear cove wedge & verified cove_rear fusion)
+
+- Updated `grille_with_cheek_half` in `src/frame_master.py` so `cove_rear` samples `cheek_r`'s flat inboard side wall (`Y = 10.0`) with a `0.05 mm` solid overlap into both `cheek_r` and `grille_wall` (`Y = 17.55`) and `cove_top`/`cove_step` clamp their rear wall query to `Y <= 10.0`, eliminating the bottom-rear diagonal wedge (`Z = -20.5..-13.7`) caused by `cheek_r`'s rear taper.
+- Added post-fusion volume assertions for all three coves (`cove_top`, `cove_rear`, `cove_step`) to guarantee clean OCCT boolean fusion.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,772,240.6 mm³` STL / `1.898 kg` ASA), **100% watertight single-body raw STL** (`tmp/phase2bq_check.stl`, `watertight=True, bodies=1`), matched Quick Edit #52 macro close-up & full renders (`docs/renders/phase2bq_qe52_{solid,shaded}.png`, `docs/renders/phase2bq_full_shaded.png`), and 100k-sample Scan → CAD deviation (`1.953 mm` median, `3.424 mm` p90, `4.419 mm` p95).
+
+## 2026-12-18 — Phase 2BR (Quick Edit #53: eliminated cheek-to-grille_wall rear pullback sliver)
+
+- Updated `build_grille_cheek_close_half` in `src/lib/headlamp.py` across the upper-cheek stations (`Z = -26.0..+38.0 mm`) to hold `yr = 19.6..20.0 mm` with a tapered rear corner fillet (`R = 2.0 mm` above `Z = -30 mm`, `2.75 mm` at `-38 mm`, preserving `3.5 mm` below `Z = -40 mm`), so `cheek_r`'s flat inboard wall stays flush past `grille_wall` (`Y = 17.5 mm`) all the way down into `lower_step` (`Z = -20.5 mm`) without curving away above the step.
+- Added a `0.03 mm` inward wall overlap and 10° arc sampling on `cove_top` and `cove_step` in `grille_with_cheek_half` (`src/frame_master.py`) for clean OCCT boolean fusion and smooth `R = 1.5 mm` corner contact.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,772,298.8 mm³` STL / `1.898 kg` ASA), **100% watertight single-body raw STL** (`tmp/phase2br_check.stl`, `watertight=True, is_volume=True, bodies=1`), matched Quick Edit #53 macro & full renders (`docs/renders/phase2br_qe53_{solid,shaded}.png`, `docs/renders/phase2br_full_shaded.png`), and 100k-sample Scan → CAD deviation (`1.950 mm` median, `3.424 mm` p90, `4.415 mm` p95; lower grille fins/sill `1.638 mm` median / `4.672 mm` p90).
+
+## 2026-12-18 — Phase 2BS (Quick Edit #54: leveled center lower lug conformal to lower sill plane & audited all tabs)
+
+- Added `_bot_sill_conformal_slab` in `src/lib/mounting.py` matching `z_bot_at(x) + 5.0 - 0.02 mm` and updated `build_center_asymmetric_tabs`'s center lower rear lug (`lo_plate`, `lo_rib`, and edge filters) from flat `Z = -69.50 mm` (which stood `+0.10 mm` proud above the lower sill) to sit conformally flush with the lower sill top plane (`-69.62..-69.615 mm`), eliminating the raised step on top of the lower sill and behind the center vertical rib.
+- Audited all 5 other mounting tab groups (`center`, `inner`, and `outer` upper tabs via `_top_rail_conformal_slab`, plus symmetric `inner` and `outer` lower lamp brackets projecting cleanly mid-height from the thick headlamp sill rear wall); confirmed all are flush/clear with zero unintended steps.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,772,291.7 mm³` STL / `1.898 kg` ASA), **100% watertight single-body raw STL** (`tmp/phase2bs_check.stl`, `watertight=True, is_volume=True, bodies=1`), matched Quick Edit #54 renders (`docs/renders/phase2bs_qe54_{shaded,solid}.png`), and 100k-sample Scan → CAD deviation (`1.948 mm` median, `3.423 mm` p90, `4.419 mm` p95).
+
+## 2026-12-18 — Phase 2BT (Unified dual-radius rear shelf fillet across center, M6 strip, diagonal step & outer wall)
+
+- Replaced the separate `sk_trim` top cutter, `center_cut`, and `R_path = 4.2 mm` `swept_cut` in `build_rear_shelf_blend_half` (`src/lib/rear.py`) with one unified full-span `top_shelf_cut` (`X = -340..+340 mm, Z = 36.0..42.02 mm`) generated via simultaneous dual-radius `BRepFilletAPI_MakeFillet` (`R = 3.8 mm` along the top-rear edge chain and `R = 1.8 mm` along all 8 vertical corner walls at `|X| = 84.55, 113.5, 120.5 mm`, with `+0.05 mm` rear offset matching `sk_trim`).
+- Eliminated the `R = 4.2` vs `R = 1.8 mm` radius mismatch along the diagonal `(±113.5, 13.45) → (±120.5, 22.5)` ramp and the stepped triangular shelf/notch at `(±84.55, 13.45..20.05)` symmetrically on both `+X` and `-X` sides, while keeping the outer cheek ends (`|X| = 340..352.75 mm`) and lower shelf steps seamless.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,772,288.7 mm³` STL / `1.898 kg` ASA), **100% watertight single-body raw STL** (`tmp/phase2bt_check.stl`, `watertight=True, is_volume=True, bodies=1`), matched macro & symmetric step renders (`docs/renders/phase2bt_qe55_{shaded,solid}.png`, `docs/renders/phase2bt_step_{pos,neg}_x.png`), and 100k-sample Scan → CAD deviation (`1.946 mm` median, `3.422 mm` p90, `4.420 mm` p95).
+
+## 2026-12-18 — Phase 2BU (Quick Edit #2: blended lower grille-to-lamp sill rear corner & underside)
+
+- Replaced the oversized `lip_stock` box (`Z_bot = -72.29 mm, Y_min = -5.15 mm`) in `src/frame_master.py` and the `Y = -6.00 mm` underside relief trench in `src/lib/rear.py` with a shared datum `_LOWER_LIP_STATIONS` (`|X| = 344.5..381.5 mm`), a contoured `lower_lip_bridge()` loft (`|X| = 355..380 mm`, matching `build_lower_lamp_sill_half` `Z_bot = -71.90..-72.14 mm` cleanly tucked inside the sill at `Y_front = -10.0 mm` and `+0.6 mm` oversized in `+Y` prior to trimming), and a tangent `lower_lip_relief()` cutter (`R = 2.50 -> 1.80 mm`, starting cleanly in air at `|X| = 344.5..345.5 mm` after `cheek_r`'s `R = 2.5 mm` corner and pocket wall fillet, and exiting behind the lamp sill at `|X| = 381.5 mm`).
+- Eliminated the abrupt `|X| = 338..343 mm` corner cutoff notch and the `Y = -6.00 mm` horizontal underside crease across `|X| = 338.98..372.69 mm` symmetrically on both `-X` and `+X` sides without disturbing `cheek_r`'s native `R = 3.5 / 2.5 mm` corner or the `hollow_r` pocket floor (`Z = -68.2 mm`).
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,772,317.9 mm³` STL), **100% watertight single-body raw STL** (`tmp/phase2bu_check.stl`, `watertight=True, is_volume=True, bodies=1`, 0 unmeshed faces), matched symmetric renders (`docs/renders/phase2bu_qe2_{v1,cur,pos_x}_shaded.png`), and 100k-sample Scan → CAD deviation (`1.950 mm` median, `3.417 mm` p90, `4.415 mm` p95; CAD → Scan `2.120 mm` median, `5.676 mm` p90).
+
+## 2026-12-18 — Phase 2BV (Quick Edit #3: removed cheek rear-corner fillet face 204 & filleted face 400 rear sill edges)
+
+- Updated `build_grille_cheek_close_half` in `src/lib/headlamp.py` to remove the `bot_front` edge fillet propagation (`face 204` / `f:starlet_frame_master.full~77097361e50f`) from the `|X| = 334.5 mm` inboard wall and `(±334.5, 1.0) → (±338.0, 4.5)` rear corner, replacing it with a slope-matched front-only bullnose cut (`front_bull`, `R = 2.8..3.0 mm` across `|X| = 336.5..358.5 mm, Y < -35 mm`).
+- Updated `_LOWER_LIP_STATIONS` in `src/lib/rear.py` so `lower_lip_relief` starts flush in air behind the now-square `cheek_r` corner (`|X| = 344.0..345.5 mm`, fading `R = 0.05 → 1.80 mm` across `|X| = 344..353 mm` into `build_lower_lamp_sill_half`).
+- Added symmetric `face 400` (`f:starlet_frame_master.full_opinmb10~25a8e481bef3`) rear-sill edge fillets at the end of `build_outer_frame_full` in `src/frame_master.py` (`R = 1.8 mm` along the full-span bottom-rear edge matching `lower_lamp_sill` / `lower_lip_relief`, and `R = 1.0 mm` along the top-rear edge matching the vertical rib rear fillets).
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,771,779.6 mm³` STL), **100% watertight single-body raw STL** (`tmp/phase2bv_check.stl`, `watertight=True, is_volume=True, bodies=1`), matched symmetric renders (`docs/renders/phase2bv_qe3_shaded.png`, `docs/renders/phase2bv_qe3_pos_x_shaded.png`, `tmp/phase2bv_qe3_solid.png`, `tmp/phase2bv_front_cheek.png`), and 100k-sample Scan → CAD deviation (`1.952 mm` median, `3.427 mm` p90, `4.456 mm` p95; CAD → Scan `2.130 mm` median, `5.775 mm` p90).
+
+## 2026-12-18 — Phase 2BW (Quick Edit #4: removed face 400 lower grille rear-sill fillets)
+
+- Removed the `R = 1.8 mm` bottom-rear (`sill_bot_edges`) and `R = 1.0 mm` top-rear (`sill_top_edges`) fillets on `face 400` (`f:starlet_frame_master.full_opinmb10~8c35d16fd995` area) from `build_outer_frame_full` in `src/frame_master.py`, restoring the crisp square rear profile of the lower grille sill across `|X| = 0..346.7 mm` without rib-to-fillet overhang nubs while keeping `face 204` (`77097361e50f`) removed on `cheek_r`.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,772,396.4 mm³` STL), **100% watertight single-body raw STL** (`tmp/phase2bw_check.stl`, `watertight=True, is_volume=True, bodies=1`), matched symmetric Quick Edit #4 & #3 renders (`docs/renders/phase2bw_qe4_{shaded,pos_x_shaded}.png`, `tmp/phase2bw_qe4_solid.png`, `docs/renders/phase2bw_qe3_{shaded,pos_x_shaded}.png`), and 100k-sample Scan → CAD deviation (`1.947 mm` median, `3.429 mm` p90, `4.424 mm` p95; CAD → Scan `2.131 mm` median, `5.744 mm` p90).
+
+## 2026-12-18 — Phase 2BX (Quick Edit #5: leveled underside transition across outer_fascia, cheek_r, lower_lip_bridge & sill)
+
+- Extended `build_grille_cheek_close_half` in `src/lib/headlamp.py` down to `Z = -72.25 mm` (with `front_bull` bottom edge following `min(-71.870, z_bot_at(x) + 0.03)`) and `lower_lip_bridge` in `src/lib/rear.py` down to `Z = -72.30 mm`.
+- Added `_UNDERSIDE_CURVE` and `underside_level_cut()` in `src/lib/rear.py` (subtracted in `src/frame_master.py` across `|X| = 333.5..382.5 mm`), crossing `outer_fascia` (`-72.087 mm` at `|X| = 334.5 mm`) and `sill` (`-72.150 mm` at `|X| = 381.5 mm`) cleanly and trimming all 4 underside faces (`ec70a0dd5709`, `5ebdec310b7e`, `17f8b79e2355`, `f21c983ccaa6`) onto one continuous, step-free surface with zero coplanar z-fighting seams, while keeping `_LOWER_LIP_STATIONS` tangent along `_UNDERSIDE_CURVE`.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,772,345.7 mm³` STL), **100% watertight single-body raw STL** (`tmp/phase2bx_check.stl`, `watertight=True, is_volume=True, bodies=1`), matched symmetric Quick Edit #5 & #3 renders (`docs/renders/phase2bx_qe5_{shaded,pos_x_shaded}.png`, `tmp/phase2bx_qe5_solid.png`, `docs/renders/phase2bx_qe3_shaded.png`), and 100k-sample Scan → CAD deviation (`1.949 mm` median, `3.430 mm` p90, `4.420 mm` p95; CAD → Scan `2.127 mm` median, `5.703 mm` p90).
+
+## 2026-12-18 — Phase 2BY (Quick Edit #6: resolved X = ±356.0 step, X = ±359.5 diamond sliver, and uneven front-bottom bullnose)
+
+- Aligned `build_grille_cheek_close_half` in `src/lib/headlamp.py` to `build_lower_lamp_sill_half` at `|X| = 356.0 mm` (`Z = -72.25..-60.00 mm`) without a Z-spline forward bulge, increased the `|X| = 359.5 mm` internal overlap tongue setback from `+0.15 mm` to `+0.50 mm` so it stays completely buried inside `sill`/`shroud` (eliminating the residual diamond poke-through sliver `#590–#593`), and removed the `0.068 -> 0.035` X-slope kink plus upper straight-wall slice in `front_bull` (flaring the escape forward above `(yt, zt)` so no shaved facet step appears above the bullnose).
+- Added `underside_z_at(x)` and smoothed `_UNDERSIDE_CURVE` across `|X| = 346.5..365.5 mm` in `src/lib/rear.py`, synchronizing both `lower_lip_relief()` and `front_bull` (`z0 = underside_z_at(x) - 0.025`) to eliminate the cubic loft Gibbs overshoot near `|X| = 354.5 mm` and produce a monotonic, waviness-free bottom edge into `|X| = 356.0 mm`.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,774,171 mm³` B-Rep / `1,772,902.0 mm³` fine STL at `--tolerance 0.05 --angle 5`), **100% watertight single-body STL** (`tmp/phase2by_check.stl`, `watertight=True, is_volume=True, bodies=1`), symmetric Quick Edit #6 / #5 / front renders (`docs/renders/phase2by_qe6_{shaded,pos_x_shaded}.png`, `tmp/phase2by_qe6_solid.png`, `docs/renders/phase2by_front_wide.png`, `docs/renders/phase2by_qe5_shaded.png`), and 100k-sample Scan → CAD deviation (`1.948 mm` median, `3.431 mm` p90, `4.420 mm` p95; CAD → Scan `2.124 mm` median, `5.711 mm` p90).
+
+## 2026-12-18 — Phase 2BZ (Quick Edit #8: continuous R = 0.80 mm bottom-rear finishing fillet across grille sill, cheek corner & lower lip)
+
+- Added unified `bottom_rear_fillet_half()` in `src/lib/rear.py` (with `_LOWER_LIP_STATIONS` starting at `R = 0.80 mm` across `|X| = 344.0..347.0 mm`), sweeping one seamless `R = 0.80 mm` bottom-rear finishing fillet along the grille lower sill (`|X| = 0..334.5 mm`, kept strictly clear of the vertical rib upper seats), turning via a `45°` mitered inside corner at `|X| = 334.506 mm` around `cheek_r`'s inboard bottom and `R = 3.5 mm` corner, and flowing straight into the `lower_lip_relief` zone (`R = 0.80 → 1.80 mm` across `|X| = 347.0..381.5 mm`, full `-67.5 mm` relief height restored from `|X| = 345.5 mm`).
+- Used `z_off = 0.02 mm` underside clearance and `0.50 mm` outward air flare (`|X| <= 344.0 mm`) to prevent `0°` tangency slivers and coplanar vertical face splits, and updated `starlet_frame_master()` in `src/frame_master.py` to subtract `bottom_rear_fillet_half` sequentially before fusing `center_lo_tab` so the center mounting lug sits flush over the filleted lower sill with zero undercut notch.
+- Verified 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,774,089 mm³` B-Rep / `1,772,822.9 mm³` fine STL at `--tolerance 0.05 --angle 5`), **100% watertight single-body STL with zero mesher warnings** (`tmp/phase2bz_check.stl`, `watertight=True, is_volume=True, bodies=1`), symmetric Quick Edit #8 / corner zoom / Quick Edit #5 renders (`docs/renders/phase2bz_qe8_{shaded,pos_x_shaded,corner_zoom}.png`, `tmp/phase2bz_qe8_solid.png`, `docs/renders/phase2bz_qe5_shaded.png`), and 100k-sample Scan → CAD deviation (`1.950 mm` median, `3.435 mm` p90, `4.436 mm` p95; CAD → Scan `2.131 mm` median, `5.738 mm` p90).
