@@ -26,25 +26,25 @@ def build_rear_cheek_hollow_cutter_half(side: float = 1.0) -> bd.Solid:
         (-52.0, 352.75, 384.0, -36.4, -33.9),
         (-44.0, 352.75, 378.0, -38.1, -36.2),
         (-35.0, 352.75, 375.5, -38.5, -36.9),
-        (-22.0, 352.75, 376.5, -36.5, -34.7),
-        (-8.0,  352.75, 379.5, -31.4, -29.4),
-        (6.0,   352.75, 383.5, -24.5, -22.2),
-        (20.0,  352.75, 388.0, -17.1, -14.4),
-        (34.0,  352.75, 392.5, -12.1,  -9.0),
-        (46.0,  352.75, 397.0,  -8.1,  -4.5),
-        (56.0,  352.75, 402.0,  -3.9,   0.2),
-        (62.0,  352.75, 405.0,  -1.4,   3.0),
+        (-22.0, 355.00, 376.5, -36.5, -34.7),
+        (-8.0,  359.00, 379.5, -31.4, -29.4),
+        (6.0,   363.50, 383.5, -24.5, -22.2),
+        (20.0,  367.80, 388.0, -17.1, -14.4),
+        (34.0,  369.50, 392.5, -12.1,  -9.0),
+        (46.0,  369.50, 397.0,  -8.1,  -4.5),
+        (56.0,  369.50, 402.0,  -3.9,   0.2),
+        (62.0,  369.50, 405.0,  -1.4,   3.0),
         # Start the replacement loft inside the horizontal web. A single
         # rounded section follows the lamp curve up to the upright rib.
-        (20.0, 352.75, 388.0, -17.1, -14.4),
-        (34.0, 352.75, 392.5, -12.1, -9.0),
-        (44.0, 352.75, 396.7, -8.8, -5.1),
-        (52.0, 352.75, 401.5, -5.6, -1.3),
-        (58.0, 352.75, 407.3, -3.1, 1.8),
-        (64.0, 352.75, 415.8, -0.7, 5.0),
-        (71.0, 352.75, 425.0, 1.6, 8.6),
-        (78.5, 352.75, 433.0, 4.2, 12.4),
-        (80.5, 352.75, 435.0, 4.9, 13.4),
+        (20.0, 367.80, 388.0, -17.1, -14.4),
+        (34.0, 369.50, 392.5, -12.1, -9.0),
+        (44.0, 369.50, 396.7, -8.8, -5.1),
+        (52.0, 369.50, 401.5, -5.6, -1.3),
+        (58.0, 369.50, 407.3, -3.1, 1.8),
+        (64.0, 369.50, 415.8, -0.7, 5.0),
+        (71.0, 369.50, 425.0, 1.6, 8.6),
+        (78.5, 369.50, 433.0, 4.2, 12.4),
+        (80.5, 369.50, 435.0, 4.9, 13.4),
     ]
     y_rear = 45.0
     secs = []
@@ -66,15 +66,15 @@ def build_rear_cheek_hollow_cutter_half(side: float = 1.0) -> bd.Solid:
     lower = lower.split(bd.Plane.XY.offset(-22), keep=bd.Keep.TOP)
     floor_sections = []
     for z, xi, xo, yi, yo in [
-        (-68.2, 340.0, 383.0, -31.6, -29.6),
-        (-63, 340.2, 385.0, -33.2, -31.4),
-        (-58, 340.7, 384.5, -35.3, -34.4),
-        (-52, 341.4, 381.0, -37.0, -36.5),
-        (-45, 342.6, 377.8, -38.4, -37.7),
-        (-38, 345.5, 375.8, -39.0, -38.7),
-        (-31, 350.0, 375.4, -38.8, -38.1),
-        (-26, 352.2, 375.9, -37.5, -36.3),
-        (-22, 352.75, 376.5, -36.5, -34.7)]:
+        (-68.2, 341.0, 383.0, -31.6, -29.6),
+        (-63, 341.5, 385.0, -33.2, -31.4),
+        (-58, 343.2, 384.5, -35.3, -34.4),
+        (-52, 345.5, 381.0, -37.0, -36.5),
+        (-45, 348.2, 377.8, -38.4, -37.7),
+        (-38, 350.6, 375.8, -39.0, -38.7),
+        (-31, 352.6, 375.4, -38.8, -38.1),
+        (-26, 353.8, 375.9, -37.5, -36.3),
+        (-22, 355.0, 376.5, -36.5, -34.7)]:
         with bd.BuildSketch(bd.Plane.XY.offset(z)) as sk:
             bd.Polygon((xi,45), (xi,yi), (xo,yo), (xo,45), align=None)
             bd.fillet([v for v in sk.vertices() if v.Y < 0], radius=4)
@@ -109,8 +109,8 @@ def build_rear_shelf_blend_half(side: float = 1.0) -> tuple[list[bd.Solid], list
                 (113.5, 10.0),
                 (113.5, 13.4),
                 (120.5, 22.5),
-                (354.0, 22.5),
-                (354.0, 17.5),
+                (370.0, 22.5),
+                (370.0, 17.5),
                 (120.5, 17.5),
                 (113.5, 10.0),
                 close=True,
@@ -146,8 +146,8 @@ def build_rear_shelf_blend_half(side: float = 1.0) -> tuple[list[bd.Solid], list
     # Simultaneous BRepFilletAPI_MakeFillet (R=3.8 mm top-rear, R=1.8 mm vertical wall corners)
     # guarantees exact R=1.8 mm lower-wall registration and manifold spherical-blend corners at |X|=84.55 & 120.5.
     pts_env = [
-        (-352.75, 0.0),
-        (-352.75, 22.55),
+        (-374.0, 0.0),
+        (-374.0, 22.55),
         (-120.5, 22.55),
         (-113.5, 13.45),
         (-84.55, 13.45),
@@ -156,8 +156,8 @@ def build_rear_shelf_blend_half(side: float = 1.0) -> tuple[list[bd.Solid], list
         (84.55, 13.45),
         (113.5, 13.45),
         (120.5, 22.55),
-        (352.75, 22.55),
-        (352.75, 0.0),
+        (374.0, 22.55),
+        (374.0, 0.0),
     ]
     with bd.BuildSketch(bd.Plane.XY) as sk_env:
         with bd.BuildLine():
@@ -166,11 +166,11 @@ def build_rear_shelf_blend_half(side: float = 1.0) -> tuple[list[bd.Solid], list
     env_sharp = bd.extrude(sk_env.sketch, amount=6.02).translate((0.0, 0.0, 36.0)).solids()[0]
     top_e = [
         e for e in env_sharp.edges()
-        if abs(e.center().Z - 42.02) < 0.01 and e.center().Y > 5.0 and abs(e.center().X) < 350.0
+        if abs(e.center().Z - 42.02) < 0.01 and e.center().Y > 5.0 and abs(e.center().X) < 373.0
     ]
     vert_e = [
         e for e in env_sharp.edges()
-        if abs(e.center().Z - 39.0) < 1.0 and e.center().Y > 5.0 and abs(e.center().X) < 350.0
+        if abs(e.center().Z - 39.0) < 1.0 and e.center().Y > 5.0 and abs(e.center().X) < 373.0
     ]
     mk = BRepFilletAPI_MakeFillet(env_sharp.wrapped)
     for e in top_e:
@@ -180,7 +180,7 @@ def build_rear_shelf_blend_half(side: float = 1.0) -> tuple[list[bd.Solid], list
     mk.Build()
     env_filleted = bd.Solid(mk.Shape()).solids()[0]
     cut_region = bd.Box(
-        680.0, 18.0, 6.02, align=(bd.Align.CENTER, bd.Align.MIN, bd.Align.MIN)
+        740.0, 18.0, 6.02, align=(bd.Align.CENTER, bd.Align.MIN, bd.Align.MIN)
     ).translate((0.0, 8.0, 36.0))
     top_shelf_cut = (cut_region - env_filleted).solids()[0]
     assert top_shelf_cut.is_valid, "Unified top_shelf_cut failed validity"
@@ -233,9 +233,8 @@ def build_rear_support_ribs_half(side: float = 1.0, rib_t: float = 3.2) -> list[
     # 2. Inner-cheek horizontal stiffening ribs spanning the hollowed cheek pocket.
     # Stations: (z_center, x_in, x_out, y_front, y_rear)
     cheek_ribs = [
-
-        (-8.0,  350.0, 384.0, -33.5, 22.5),
-        (20.0,  350.0, 393.0, -19.0, 22.5),
+        (-8.0,  357.0, 384.0, -33.5, 22.5),
+        (20.0,  366.0, 393.0, -19.0, 22.5),
     ]
     for zc, xi, xo, yf, yr in cheek_ribs:
         box = bd.Box(
@@ -260,8 +259,8 @@ def build_rear_support_ribs_half(side: float = 1.0, rib_t: float = 3.2) -> list[
 @memo
 def rear_panel_finish() -> tuple[bd.Solid, bd.Solid]:
     """Extend the shelf into the cheek before hollowing and roll the exposed rear edges."""
-    # Overlap the existing shelf and carry its top plane to the cheek wall.
-    patch = bd.Box(5, 11, 3).translate((354.5, -9, 40.5))
+    # Overlap the existing shelf and carry its top plane to the slanted cheek wall.
+    patch = bd.Box(20, 11, 3).translate((362.0, -9, 40.5))
     # Bridge the thin brow to the thicker cheek inside the upper trough.
     # The existing pocket cutter finishes the outboard end of this land.
     sections = []
@@ -270,17 +269,17 @@ def rear_panel_finish() -> tuple[bd.Solid, bd.Solid]:
         base = -11.98 + .419*(z-42)
         with bd.BuildSketch(bd.Plane.XY.offset(z)) as sk:
             with bd.BuildLine():
-                bd.Polyline((336, base-4), (359, base-2), (359, rear_y+1.1))
-                bd.Bezier((359, rear_y+1.1), (353, rear_y+.65),
-                          (348, base-1.2), (336, base-2.55))
+                bd.Polyline((336, base-4), (374, base-2), (374, rear_y+1.1))
+                bd.Bezier((374, rear_y+1.1), (366, rear_y+.65),
+                          (356, base-1.2), (336, base-2.55))
                 bd.Line((336, base-2.55), (336, base-4))
             bd.make_face()
         sections.append(sk.sketch.faces()[0])
     patch = patch + bd.loft(sections)
     # Round the panel outline first to keep the rear roll free of a spherical pole.
     # The cutter only reaches the outer 2 mm of the 5 mm panel.
-    envelope = bd.Box(239.75, 42, 77.5).translate((232.875, 1.5, 3.25))
-    corner = bd.Vector(352.75, 22.5, -35.5)
+    envelope = bd.Box(256.5, 42, 77.5).translate((241.25, 1.5, 3.25))
+    corner = bd.Vector(369.5, 22.5, -35.5)
     edges = [e for e in envelope.edges() if any(
         (v.center() - corner).length < 1e-5 for v in e.vertices())]
     rounded = bd.fillet([e for e in edges if abs(e.center().Y - 22.5) > 1], radius=2.5)
@@ -289,19 +288,19 @@ def rear_panel_finish() -> tuple[bd.Solid, bd.Solid]:
            and abs(e.center().Z - 42) < 0.01]
     rounded = bd.fillet(top, radius=3.8)
     rear = [e for e in rounded.edges() if abs(e.center().Y - 22.5) < 0.01
-            and abs(e.center().X - 352.75) < 0.01 and e.length > 67]
+            and abs(e.center().X - 369.5) < 0.01 and e.length > 67]
     rounded = bd.fillet(rear, radius=2.2)
     # Keep the bottom cut behind the fins.
-    region = bd.Box(242, 7, 80).translate((236, 21, 2.5))
-    side = bd.Box(6, 16, 79).translate((354, 16.5, 3.0))
+    region = bd.Box(258.75, 7, 80).translate((244.375, 21, 2.5))
+    side = bd.Box(6, 16, 79).translate((370.75, 16.5, 3.0))
     region = region + side
     trim = (region - rounded).solids()[0]
-    lead = [e for e in trim.edges() if abs(e.center().X - 352.75) < 0.01
+    lead = [e for e in trim.edges() if abs(e.center().X - 369.5) < 0.01
             and abs(e.center().Y - 8.5) < 0.01 and e.length > 67]
     trim = bd.fillet(lead, radius=4.0)
     # Round both ends of the cap cutter into the recessed cheek.
-    cap = bd.Box(22, 30, 22).translate((346, 9.5, 31)) - rounded
-    ends = [e for e in cap.edges() if abs(e.center().X - 352.75) < 0.01
+    cap = bd.Box(22, 30, 22).translate((362.5, 9.5, 31)) - rounded
+    ends = [e for e in cap.edges() if abs(e.center().X - 369.5) < 0.01
             and (abs(e.center().Y + 5.5) < 0.01 or abs(e.center().Z - 20) < 0.01)]
     cap = bd.fillet(ends, radius=1.5)
     trim = trim + cap
@@ -407,14 +406,14 @@ def brow_skin_trim():
         lead = grille + .22 + .105*max(0, z-75)**2
         with bd.BuildSketch(bd.Plane.XY.offset(z)) as sk:
             with bd.BuildLine():
-                bd.Bezier((340, lead), (354, grille+1.38 + .085*max(0, z-75)**2),
-                          (359, cheek-.80), (365, cheek+.09))
-                bd.Polyline((365, cheek+.09), (365, 32), (340, 32), (340, lead))
+                bd.Bezier((355, lead), (368, grille+1.38 + .085*max(0, z-75)**2),
+                          (374, cheek-.80), (380, cheek+.09))
+                bd.Polyline((380, cheek+.09), (380, 32), (355, 32), (355, lead))
             bd.make_face()
         sections.append(sk.sketch.faces()[0])
     tool = (bd.loft(sections) - cheek_roof_trim()).solids()[0]
     edge = [e for e in tool.edges() if e.center().Z > 78.6 and
-            e.center().Y < 8 and e.length > 23 and abs(e.center().X-352)<5]
+            e.center().Y < 8 and e.length > 23 and abs(e.center().X-367)<5]
     assert len(edge) == 1
     return bd.fillet(edge, radius=0.8).solids()[0]
 

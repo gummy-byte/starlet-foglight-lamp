@@ -69,8 +69,9 @@ def lamp_opening_cutter_right() -> bd.Solid:
 def build_inner_pillar_shroud_half(side: float = 1.0) -> bd.Solid:
     """Loft the solid inner headlamp bezel cheek extending past the opening cutter for a single unbroken carved wall."""
     # Stations: (z, xg, xl, yf_g, yf_l, yr)
-    # Keeps a clean constant inboard join plane at xg=356.0 (matching build_grille_cheek_close_half)
-    # with no V-groove fillet at xg so the front surface is G1-continuous across X=356.
+    # Trims the inboard join plane cleanly at xg_join=374.5 (strictly outboard of bay_cut 350->373 and grille_wall 374.0)
+    # while linearly preserving the exact original front surface slope into the lamp opening.
+    xg_join = 374.5
     stations = [
         (-66.0, 356.0, 406.0, -38.90, -34.95, -4.0),
         (-60.0, 356.0, 406.0, -40.75, -36.85, -3.5),
@@ -91,9 +92,10 @@ def build_inner_pillar_shroud_half(side: float = 1.0) -> bd.Solid:
     ]
     secs = []
     for z, xg, xl, yfg, yfl, yr in stations:
-        xg_s, xl_s = xg * side, xl * side
+        yfg_j = yfg + (yfl - yfg) * (xg_join - xg) / (xl - xg)
+        xg_s, xl_s = xg_join * side, xl * side
         pln = bd.Plane.XY.offset(z)
-        pts = [(xg_s, yr), (xg_s, yfg), (xl_s, yfl), (xl_s, yr)]
+        pts = [(xg_s, yr), (xg_s, yfg_j), (xl_s, yfl), (xl_s, yr)]
         if side < 0:
             pts.reverse()
         with bd.BuildSketch(pln) as sk:
@@ -127,28 +129,36 @@ def build_grille_cheek_close_half(side: float = 1.0) -> bd.Solid:
         (-72.25, 334.5, -37.289, 0.068,  4.5),
         (-69.50, 334.7, -38.007, 0.068,  4.5),
         (-66.00, 335.0, -38.921, 0.068,  4.5),
-        (-64.00, 335.1, -39.450, 0.069,  4.55),
-        (-60.00, 335.3, -40.750, 0.075,  4.6),
-        (-55.20, 335.8, -42.200, 0.079,  4.9),
-        (-51.00, 336.2, -43.350, 0.078,  5.4),
-        (-45.50, 336.9, -44.650, 0.076,  6.4),
-        (-38.00, 338.0, -45.500, 0.068,  9.2),
-        (-26.00, 341.8, -44.500, 0.068, 19.6),
-        (-12.00, 343.6, -40.000, 0.074, 19.8),
-        (2.00,   344.2, -33.500, 0.078, 20.0),
-        (16.00,  344.6, -25.500, 0.080, 20.0),
-        (28.00,  344.9, -20.500, 0.092, 20.0),
-        (38.00,  345.0, -17.800, 0.114, 20.0),
+        (-64.00, 335.4, -39.445, 0.070,  4.55),
+        (-60.00, 336.8, -40.488, 0.073,  4.6),
+        (-55.20, 338.5, -41.742, 0.076,  4.9),
+        (-51.00, 340.2, -42.840, 0.078,  5.4),
+        (-45.50, 342.4, -44.200, 0.076,  6.4),
+        (-38.00, 345.0, -45.500, 0.068,  9.2),
+        (-26.00, 348.7, -44.500, 0.068, 19.6),
+        (-12.00, 353.0, -40.000, 0.074, 19.8),
+        (2.00,   357.8, -33.500, 0.078, 20.0),
+        (16.00,  362.0, -25.500, 0.080, 20.0),
+        (28.00,  365.0, -20.500, 0.092, 20.0),
+        (38.00,  364.5, -17.800, 0.114, 20.0),
+        (39.80,  364.5, -17.150, 0.117, 20.0),
     ]
     secs = []
     for z, xi, y356, slope, yr in stations:
-        xo_join = 356.0
-        xo_tuck = 359.5
-        xo_back = 360.5
-        y_fi = y356 - slope * (xo_join - xi) - 0.01
-        y_join = y356 - 0.01
+        # Smoothly transition outboard join from lower_lamp_sill (X=356 at Z<=-64) to inner_pillar_shroud (X=374.5 at Z>=-51).
+        if z <= -64.0:
+            xo_join = 356.0
+        elif z >= -51.0:
+            xo_join = 374.5
+        else:
+            t = (z - (-64.0)) / 13.0
+            xo_join = 356.0 + 18.5 * (t * t * (3.0 - 2.0 * t))
+        xo_tuck = xo_join + 3.5
+        xo_back = xo_join + 4.5
+        y_fi = y356 + slope * (xi - 356.0) - 0.01
+        y_join = y356 + slope * (xo_join - 356.0) - 0.01
         # Keep the internal overlap tongue strictly behind sill/shroud front faces.
-        y_tuck = y356 + slope * (xo_tuck - xo_join) + 0.50
+        y_tuck = y356 + slope * (xo_tuck - 356.0) + 0.50
         pts = [
             (xi, yr),
             (xi, y_fi),

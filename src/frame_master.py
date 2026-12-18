@@ -128,12 +128,19 @@ def build_outer_fascia_full(wall: float, top_d: float, bot_d: float) -> bd.Solid
 
 
 def _grille_bay_cutout_solid_full() -> bd.Solid:
-    """Cut away the front fascia in the full symmetric center grille bay (X=-350..+350)."""
+    """Cut away the front fascia in the slanted OEM-matched center grille bay (|X|=350 bottom -> 373 top)."""
     with bd.BuildSketch(bd.Plane.XZ) as sk:
-        bd.Rectangle(700.0, 106.0, align=(bd.Align.CENTER, bd.Align.CENTER))
+        with bd.BuildLine():
+            bd.Polyline(
+                (-350.0, -68.80),
+                (350.0, -68.80),
+                (373.0, 37.0),
+                (-373.0, 37.0),
+                close=True,
+            )
+        bd.make_face()
         bd.fillet(sk.vertices(), radius=6.0)
-    sk_shifted = sk.sketch.translate((0.0, 0.0, -16.0))
-    return bd.extrude(sk_shifted, amount=220.0, both=True)
+    return bd.extrude(sk.sketch, amount=220.0, both=True)
 
 
 @memo
@@ -211,9 +218,9 @@ def build_outer_frame_full(wall: float, top_d: float, bot_d: float, bezel_r: flo
     # Rolled upper grille-bay front brow fillet (full span across Z=37.0, strictly front edge).
     upper_brow_rim = [
         e for e in solid.edges()
-        if abs(e.center().X) < 344.5
+        if abs(e.center().X) < 370.0
         and abs(e.center().Z - 37.0) < 0.8
-        and e.center().Y < -15.0
+        and e.center().Y < -37.5
     ]
     n_before = len(solid.faces())
     solid = _safe_fillet(solid, bezel_r, upper_brow_rim)
@@ -267,10 +274,10 @@ def build_grille_bucket_half(
         (88.0, 8.4),
         (115.0, 8.4),
         (122.0, 17.5),
-        (348.0, 17.5),
-        (348.0, y_cheek),
-        (356.0, y_cheek),
-        (356.0, 17.5 + wall),
+        (366.0, 17.5),
+        (366.0, y_cheek),
+        (374.0, y_cheek),
+        (374.0, 17.5 + wall),
         (120.5, 17.5 + wall),
         (113.5, 8.4 + wall),
         (84.5, 8.4 + wall),
@@ -281,23 +288,24 @@ def build_grille_bucket_half(
         with bd.BuildLine():
             bd.Polyline(*wall_pts, close=True)
         bd.make_face()
-        step_vs = [v for v in sk_wall.vertices() if 1.0 < v.X < 354.0]
+        step_vs = [v for v in sk_wall.vertices() if 1.0 < v.X < 364.0]
         bd.fillet(step_vs, radius=1.8)
     grille_wall = bd.extrude(sk_wall.sketch, amount=75.0).translate((0.0, 0.0, -35.5))
 
     # 2. Flush interior upper grille return roof (Z = 37.0..37.0+wall, tucked behind outer_fascia's R=2.5 mm rolled brow)
+    shelf_xs_top = [0.0, 75.0, 150.0, 225.0, 300.0, 372.0]
     shelf_xs = [0.0, 70.0, 140.0, 210.0, 280.0, 354.0]
     upper_shelf = _bullnose_loft(
-        shelf_xs,
+        shelf_xs_top,
         lambda x: bow_profile_at(bow, x, coeffs=coeffs)["y_front_upper"] + 1.0,
         37.0,
         37.0 + wall,
         lambda _x: 20.5,
     )
 
-    # 3. Matched rectangular lower step (X = 266..348, Z = -31.0..-20.5, Y_front = 3.0)
+    # 3. Matched rectangular lower step (X = 266..366, Z = -31.0..-20.5, Y_front = 3.0)
     lower_step = bd.Box(
-        82.0, 15.5, 10.5, align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN)
+        100.0, 15.5, 10.5, align=(bd.Align.MIN, bd.Align.MIN, bd.Align.MIN)
     ).translate((266.0, 3.0, -31.0))
     step_edges = [
         e for e in lower_step.edges()
@@ -411,15 +419,15 @@ def build_grille_bucket_half(
 @memo
 def flush_cheek_stock():
     """Continue the inner lamp wall to the panel plane, using the original aperture."""
-    with bd.BuildSketch(bd.Plane.YZ.offset(352.75)) as sk:
+    with bd.BuildSketch(bd.Plane.YZ.offset(366.0)) as sk:
         with bd.BuildLine():
             bd.Line((-7, -58), (0, -58))
             bd.Bezier((0, -58), (0, -44), (22.5, -26), (22.5, -14))
             bd.Polyline((22.5, -14), (22.5, 60), (11, 60),
                         (6, 27), (-7, -30), (-7, -58))
         bd.make_face()
-    blank = bd.Box(68.25, 29.5, 118).translate((386.875, 7.75, 1))
-    stock = (blank - lamp_opening_cutter_right()) & bd.extrude(sk.sketch, amount=68.25)
+    blank = bd.Box(55.0, 29.5, 118).translate((393.5, 7.75, 1))
+    stock = (blank - lamp_opening_cutter_right()) & bd.extrude(sk.sketch, amount=55.0)
     return stock.solids()[0]
 
 
@@ -627,10 +635,16 @@ def finish_grille_bucket_half(
                     if has_rear_cut and has_rib_or_fin:
                         rear_edges.append(e)
     grille_half = _safe_fillet(grille_half, 1.0, rear_edges)
+    # Trim buried vertical rib stubs at Z=-70.0 (embedded 1.2 mm inside outer_fascia's lower sill
+    # but strictly clear of the sill bottom and bottom_rear_fillet_half so no sliver faces form at X=±251).
+    rib_bot_cut = bd.Box(
+        360.0, 80.0, 10.0, align=(bd.Align.MIN, bd.Align.CENTER, bd.Align.MAX)
+    ).translate((-1.0, -25.0, -70.0))
+    grille_half = (grille_half - rib_bot_cut).solids()[0]
     return grille_half
 
 
-def _wall_x_at(solid: bd.Solid, y: float, z: float, x_min: float = 325.0, x_max: float = 362.0, fallback: float = 348.0) -> float:
+def _wall_x_at(solid: bd.Solid, y: float, z: float, x_min: float = 325.0, x_max: float = 376.0, fallback: float = 358.0) -> float:
     """Return the exact inboard +X surface coordinate of solid along a horizontal ray at (y, z)."""
     ray = bd.Edge.make_line((x_min, y, z), (x_max, y, z))
     hit = solid & ray
