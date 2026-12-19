@@ -10,6 +10,8 @@ from bd_materials.processes import fdm
 from cad import model
 from cad.build123d import memo
 
+from lib.recess import lower_recess
+from lib.hood import hood_tools, rear_land_finish
 from lib.datums import bow_profile_at, fit_bow_curves, load_bow_table
 from lib.headlamp import (
     lamp_rail_pockets,
@@ -817,8 +819,15 @@ def starlet_frame_master():
     for rib in build_rear_support_ribs_half(1.0) + build_rear_support_ribs_half(-1.0):
         full = full + rib
 
-    pockets = lamp_rail_pockets() + upper_corner_pockets()
+    # Phase 2CC keeps the lower sill solid above the new relief.
+    pockets = lamp_rail_pockets()[:4] + upper_corner_pockets()
     full = full - pockets - [bd.mirror(p, bd.Plane.YZ) for p in pockets]
+    backing, hood_trim = hood_tools()
+    full = (full + backing) - hood_trim
+    finish = rear_land_finish()
+    full = full - [finish, bd.mirror(finish, bd.Plane.YZ)]
+    relief = lower_recess()
+    full = full - [relief, bd.mirror(relief, bd.Plane.YZ)]
     full_solids = full.solids()
     assert len(full_solids) == 1, (
         f"Expected 1 solid after full fuse, got {len(full_solids)}: "

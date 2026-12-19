@@ -57,7 +57,10 @@
 - [x] Phase 2BY (Quick Edit #6): align `build_grille_cheek_close_half` to `sill` at `|X| = 356.0 mm`, deepen the `|X| = 359.5 mm` internal overlap tongue setback to `+0.50 mm` (eliminating the diamond poke-through sliver), smooth `_UNDERSIDE_CURVE` (`underside_z_at`) + `front_bull` slope/escape to remove underside waviness and the shaved front facet, and verify watertight STL & symmetric renders.
 - [x] Phase 2BZ (Quick Edit #8): add unified `bottom_rear_fillet_half()` in `src/lib/rear.py` + `src/frame_master.py` (`R = 0.80 mm` across `|X| = 0..334.5 mm` lower sill, mitered `|X| = 334.506 mm` cheek corner, and `cheek_r` into `R = 0.80 -> 1.80 mm` lower-lip relief through `|X| = 381.5 mm`, fused before `center_lo_tab`) and verify watertight STL & symmetric renders (committed at `cb74d8f`).
 - [x] Phase 2CA (Quick Edit #9): reshape inner headlamp cheek pillar (`|X| = 334.5 -> 365.0 mm`), slanted grille bay (`350 -> 373 mm`), rear cheek hollow pocket (`>= 5.0 mm` wall), rear shelf blend, and buried rib bottom trim (`Z = -70.0 mm`) to match OEM scan pillar width (`31.2–34.0 mm`), verified watertight STL (`1,738,528.5 mm³`) & improved 100k scan deviation (`1.939 / 3.323 / 4.214 mm`).
-- [ ] Final visual sign-off on Phase 2CA master geometry before Phase 3 STEP export.
+- [x] Phase 2CB stepped upper rail and sampled mounting seat comparison (verified build via src/phase2cb.py).
+- [ ] Review 2CB and verify physical hood clearance. Resolve cold rebuild stall in lower-grille rib fillet before changing upstream parameters.
+- [x] Phase 2CC scanned under-lamp recess, curved return and mounting checks (src/phase2cc.py).
+- [ ] Review 2CC finish and physically check headlamp and bumper clearance before master approval.
 
 ## Phase 3 — Full Scan Deviation Sign-off & STEP Archival
 - [ ] Export master STEP (`STEP/starlet_foglight_frame.step`) once Phase 2 geometry is approved by user.

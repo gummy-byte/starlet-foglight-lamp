@@ -40,6 +40,25 @@ Clean parametric B-Rep CAD rebuild of a Toyota Starlet foglight frame from the c
 
 ## Current State
 
+### 2026-12-19 — Phase 2CC under-lamp recess
+
+- Verified build via `cad run src/phase2cc.py`, document `59f32ef2-5598-5bf8-bf68-6ff50f921d1e`. Replays both 2CB hood operations on the frozen 2CA master. The full parametric path in frame_master.py was updated but remains unverified due to the 2CB cold-build fillet issue.
+- Restored the four rear-open lower sill pockets per side to solid stock before cutting the mirrored, rounded recess and its undercut. Net volume increased about 10.1 cm³. The actual tool and insert bounds stay strictly between |X| 428 and 566 mm and below Z −50, outside the bracket footprints.
+- One valid solid. Fine STL (0.05 mm, 5°) is watertight, one volume, 1,699,635.5 mm³. Run `python3 tools/check_recess.py` with tmp/phase2cb_check.stl and tmp/phase2cc_check.stl. Across 10,882 paired shelf points the median / p90 absolute height error fell from 9.83 / 10.56 to 0.76 / 1.40 mm. Median step 9.31 mm. Rear wall Y median / p90 error 0.34 / 1.18 mm at matched heights above each floor. Minimum sampled vertical shelf thickness 3.18 mm excluding the rear silhouette and curved lip. Upper seat mesh samples unchanged, lower bracket regions within 0.029 mm. See docs/renders/phase2cc_{sections,recess}.png.
+- Review the curved return and confirm installed lamp and bumper clearance physically. No print started.
+
+### Phase 2CB baseline
+
+### 2026-12-19 — Phase 2CB stepped hood rail
+
+- Built a symmetric stepped rail from both scan halves. The front land drops 2.55–4.55 mm from the existing arch through X ±600 mm. A backing loft supports the land. The rear seats, mounting locations and lower sill remain at 2CA.
+- Verified build: `cad run src/phase2cb.py` (document `0784b5e6-7c4d-5679-84e2-4b5ef43b4fac`) uses `data/phase2ca_master.xbf`, exported from the saved 2CA document `174d4054-1aec-5197-a7bc-ee00605aae7e`. The full parametric path in `src/frame_master.py` uses the same tools but its cold rebuild on cad 0.11.30 stalled at the existing lower-grille rib fillet in build_grille_bucket_half. The verified path freezes upstream features.
+- One valid solid, fine STL watertight and single-body. Export both revisions to tmp/phase2ca_check.stl and tmp/phase2cb_check.stl using --tolerance 0.05 --angle 5, then run `python3 tools/check_hood.py`. Across X ±600 at 5 mm spacing and Y offsets 2–21 mm, 4,775 paired vertical samples give median/P90 absolute height errors of 3.33/5.48 mm before and 0.76/1.47 mm after. At Y offset 10 mm, maximum positive deviation is 0.90 mm at X +420. Minimum sampled vertical thickness under the land is 3.20 mm after the rear land finish. Five seat regions sampled at 0.5 mm pitch changed by less than 0.001 mm. See docs/renders/phase2cb_{bow,sections,rail}.png.
+- Quick Edit rear land finish on both lamp roofs. The maximum height difference across the previous seam (±0.08 mm in Y at |X| 445–595 every 5 mm) fell from 0.0472 to 0.00014 mm or less. The finish tapers into the tab roots. See docs/renders/phase2cb_finish.png.
+- Physical hood clearance and visual approval remain open. The under-lamp recess is covered in 2CC above.
+
+### Previous baseline
+
 **Phase 2CA OEM-matched slim slanted inner headlamp cheek pillar** (`src/frame_master.py::starlet_frame_master`, document `174d4054-1aec-5197-a7bc-ee00605aae7e`):
 - **Validity & Bounds:** 1 valid closed B-Rep solid (`1,308 × 150.1 × 169.7 mm`, `1,738,528.5 mm³` fine STL at `--tolerance 0.05 --angle 5`; **100% watertight single-body STL with zero mesher warnings**, `tmp/phase2ca_check.stl`).
 - **Phase 2CA Changes (Quick Edit #9):**
@@ -50,4 +69,3 @@ Clean parametric B-Rep CAD rebuild of a Toyota Starlet foglight frame from the c
 - **Scan Deviation (`tmp/phase2ca_check.stl` vs `scans/cover_lampu_V3alt.stl`, 100k surface samples):**
   - Overall Scan → CAD: median **`1.939 mm`**, p90 **`3.323 mm`**, p95 **`4.214 mm`** (improved from Phase 2BZ `1.950 / 3.435 / 4.436 mm`).
   - Overall CAD → Scan: median **`2.104 mm`**, p90 **`5.352 mm`** (improved from Phase 2BZ `2.131 / 5.738 mm`; center grille & M6 strip median `2.184 mm`, lower grille fins/sill median `1.648 mm`).
-- **Next:** User review of Phase 2CA in the live viewer (`174d4054-1aec-5197-a7bc-ee00605aae7e`) — commit if approved, or `git checkout cb74d8f` to rollback to Phase 2BZ — then Phase 3 (archival STEP export) & Phase 4 (6-piece printable split + `cad model dfm`).
